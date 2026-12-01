@@ -51,6 +51,7 @@ export function ResultActions({
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [density, setDensity] = useState("comfortable");
+  const [length, setLength] = useState("full");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fallbackLink, setFallbackLink] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -68,6 +69,7 @@ export function ResultActions({
       pendingRequest.current?.abort();
       restorePrint.current?.();
       delete document.documentElement.dataset.printDensity;
+      delete document.documentElement.dataset.resumeLength;
     };
   }, []);
   useEffect(() => {
@@ -356,6 +358,28 @@ export function ResultActions({
             <option value="compact">{copy.compact}</option>
           </select>
         </label>
+        {template === "resume" && canDownload ? (
+          <label>
+            {copy.length}
+            <select
+              aria-label={copy.length}
+              value={length}
+              disabled={!!busy}
+              onChange={(event) => {
+                const short = event.target.value === "short";
+                setLength(event.target.value);
+                document.documentElement.dataset.resumeLength = event.target.value;
+                // Exports copy the document as shown, so hidden details are marked to be left out.
+                document
+                  .querySelectorAll(".document-page .resume-detail")
+                  .forEach((element) => element.toggleAttribute("data-export-ignore", short));
+              }}
+            >
+              <option value="full">{copy.lengthFull}</option>
+              <option value="short">{copy.lengthShort}</option>
+            </select>
+          </label>
+        ) : null}
         {canDownload ? (
           <DocumentOutline
             label={copy.contents}

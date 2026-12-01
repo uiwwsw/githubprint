@@ -707,7 +707,21 @@ select {
 .resume-company-projects-label { color: #27674c; font-size: 12px; }
 .resume-markdown-section { padding: 4px 0 0; }
 .resume-markdown-subsection { padding: 8px 0 0 14px; border-left: 1px solid #dce3df; }
-.resume-highlight { padding: 14px 0; border-top: 2px solid #dce3df; }
+.resume-highlight { padding: 12px 0 4px; border-top: 2px solid #dce3df; }
+.document-page[data-template="resume"] .resume-highlight h3 { font-size: 15px; }
+.document-page[data-template="resume"] .resume-highlight p { margin-top: 6px; font-size: 13px; line-height: 1.7; color: #46534a; }
+.document-page[data-template="resume"] .resume-duration { color: #27674c; }
+.document-page[data-template="resume"] .resume-tech { font-size: 11.5px; color: #5d6962; }
+.resume-skills { display: grid; gap: 6px; }
+.resume-skill-row { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 0 22px; }
+.document-page[data-template="resume"] .resume-skill-row p { font-size: 13px; line-height: 1.7; }
+.document-page[data-template="resume"] .resume-skill-row p:first-child { color: #27674c; }
+.resume-rows { border-top: 1px solid #edf0e9; }
+.document-page[data-template="resume"] .resume-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 14px; padding: 7px 0; border-bottom: 1px solid #edf0e9; font-size: 13px; }
+.resume-row-note { color: #5d6962; }
+.resume-row-date { color: #7a857d; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+/* The short version keeps titles, dates and bullets and leaves the long-form details out. */
+[data-resume-length="short"] .resume-detail { display: none; }
 
 @media (max-width: 600px) {
   .document-page[data-template] { padding: 28px 22px; }
@@ -732,6 +746,10 @@ select {
   .repository-timeline-axis, .document-page .repository-timeline-row { grid-template-columns: 92px minmax(0, 1fr); }
   .repository-timeline-period { grid-column: 2; margin-top: -8px; font-size: 10px; text-align: start; }
   .document-page[data-template="resume"] .resume-entry > div:first-child { flex-direction: column; gap: 8px; }
+  .resume-skill-row { grid-template-columns: minmax(0, 1fr); }
+  .resume-skill-row p + p { margin-bottom: 8px; }
+  .document-page[data-template="resume"] .resume-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .resume-row-note { grid-column: 1; grid-row: 2; }
 }
 @media print {
   .document-page[data-template] .document-meta { margin-bottom: 16pt; }
@@ -763,7 +781,15 @@ select {
   .document-page[data-template="brief"] .document-project .mt-3 { margin-top: 4pt; }
   .brief-stack { margin: 0 0 10pt; }
   .document-page[data-template="resume"] .resume-header { padding-bottom: 14pt; }
-  .document-page[data-template="resume"] .resume-company { break-inside: auto; }
+  /* An entry may run across pages; only its heading row and single list items stay together. */
+  .document-page[data-template="resume"] .resume-entry, .document-page[data-template="resume"] .resume-company { break-inside: auto; }
+  .document-page[data-template="resume"] .resume-markdown-section h4 { break-after: avoid-page; }
+  .document-page[data-template="resume"] .resume-highlight h3 { font-size: 10.5pt; }
+  .document-page[data-template="resume"] .resume-highlight p, .document-page[data-template="resume"] .resume-skill-row p, .document-page[data-template="resume"] .resume-row { font-size: 9.5pt; line-height: 1.55; }
+  .document-page[data-template="resume"] .resume-tech { font-size: 8.5pt; }
+  .document-page[data-template="resume"] .resume-row { padding: 4pt 0; break-inside: avoid; }
+  .resume-skills { gap: 3pt; }
+  .resume-skill-row { gap: 0 14pt; }
   .resume-company-projects { margin-top: 12pt; padding-inline-start: 11pt; }
   .document-page[data-template="resume"] .resume-section h2 { padding-bottom: 6pt; }
   .document-page[data-template="insight"] .evidence-review-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10pt; }

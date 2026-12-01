@@ -161,6 +161,7 @@ export function buildSampleResume(locale: Locale): ResumeDocumentData {
           "2024-03",
         ),
         id: "example-studio",
+        tech: ["TypeScript", "React", "Storybook"],
       },
     ],
     projects,
