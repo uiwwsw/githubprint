@@ -640,6 +640,30 @@ select {
 .repository-ledger-row span:first-child { font-weight: 600; }
 .document-page .repository-ledger-row.is-head { border-bottom: 1.5px solid var(--document-accent); color: #7a857d; font-size: 10.5px; }
 .repository-ledger-row.is-head span:first-child { font-weight: 400; }
+.repository-activity-bars { margin-top: 12px; }
+.repository-activity-chart { display: flex; align-items: flex-end; gap: 2px; height: 26px; border-bottom: 1px solid #cfd6d1; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.repository-activity-chart span { flex: 1 1 0; background: var(--document-accent); }
+.document-page .repository-activity-label { margin-top: 4px; font-size: 10px; color: #869089; }
+.document-page .repository-activity-row { display: grid; grid-template-columns: minmax(96px, 1.5fr) repeat(12, minmax(0, 1fr)) 52px; gap: 3px; align-items: center; padding: 2px 0; font-size: 11.5px; color: #2f3b33; font-variant-numeric: tabular-nums; }
+.document-page .repository-activity-row.is-head, .document-page .repository-activity-row.is-sum { font-size: 10px; color: #7a857d; text-align: center; }
+.document-page .repository-activity-row.is-sum { margin-top: 4px; padding-top: 6px; border-top: 1px solid #cfd6d1; }
+.repository-activity-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-align: start; }
+.repository-activity-row.is-sum .repository-activity-name { font-weight: 400; }
+.repository-activity-total { text-align: end; }
+.repository-activity-cell { height: 15px; background: var(--document-tint); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.repository-activity-cell.is-level-1 { background: color-mix(in srgb, var(--document-accent) 26%, white); }
+.repository-activity-cell.is-level-2 { background: color-mix(in srgb, var(--document-accent) 50%, white); }
+.repository-activity-cell.is-level-3 { background: color-mix(in srgb, var(--document-accent) 76%, white); }
+.repository-activity-cell.is-level-4 { background: var(--document-accent); }
+.document-page .repository-contributions-summary { max-width: 68ch; font-size: 13px; line-height: 1.65; color: #46534a; }
+.document-page .repository-contribution-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 132px; gap: 12px; padding: 7px 0; border-bottom: 1px solid #e3e9e5; font-size: 11.5px; color: #2f3b33; font-variant-numeric: tabular-nums; }
+.document-page .repository-contribution-row:first-of-type { margin-top: 10px; border-top: 1.5px solid var(--document-accent); }
+.document-page .repository-contribution-row a { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--document-accent); text-decoration: underline; text-underline-offset: 3px; }
+.document-page .repository-contribution-row span { text-align: end; }
+.document-page .repository-contribution-row span:last-child { color: #7a857d; }
+.document-page .repository-index .repository-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.document-page .repository-index .repository-card-head { flex-wrap: nowrap; }
+.document-page .repository-index .repository-card-head h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .repository-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 30px; }
 .document-page[data-template="insight"] .repository-notes .document-project { margin: 0; padding: 14px 0; border: 0; border-bottom: 1px solid #dce3df; background: transparent; }
 .document-page .repository-notes h3 { font-size: 16px; }
@@ -698,6 +722,10 @@ select {
   .document-page .document-facts.repository-overview { gap: 12px 22px; }
   .document-page .repository-period { margin-inline-start: 0; flex-basis: 100%; }
   .repository-index, .repository-notes { grid-template-columns: minmax(0, 1fr); }
+  .document-page .repository-activity-row { grid-template-columns: minmax(72px, 1.4fr) repeat(12, minmax(0, 1fr)) 36px; gap: 2px; }
+  .document-page .repository-activity-row.is-sum span:not(:first-child):not(:last-child) { font-size: 0; }
+  .document-page .repository-contribution-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .document-page .repository-contribution-row span:last-child { grid-column: 1 / -1; text-align: start; }
   .document-page .repository-index .document-project { grid-template-columns: 76px minmax(0, 1fr); }
   .document-page .repository-case, .document-page .repository-case:has(.repository-shot), .document-page .repository-case.is-lead:has(.repository-shot) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "shot" "body" "record"; }
   .document-page .repository-case:not(:has(.repository-shot)) { grid-template-areas: "body" "record"; }
@@ -756,11 +784,19 @@ select {
   .document-page .repository-languages, .document-page .repository-topics, .document-page .repository-link { margin-top: 3pt; }
   .document-page .repository-record > div { padding: 2pt 0; }
   .repository-index, .repository-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18pt; }
-  .document-page .repository-index .document-project { grid-template-columns: 24mm minmax(0, 1fr); gap: 9pt; padding: 8pt 0; }
+  .document-page .repository-index .document-project { grid-template-columns: 27mm minmax(0, 1fr); gap: 9pt; padding: 7pt 0; }
   .document-page .repository-case { gap: 8pt 18pt; }
   .document-page .repository-case, .document-page .repository-index .document-project, .document-page .repository-note { break-inside: avoid; page-break-inside: avoid; }
   .document-page .repository-case.is-lead { break-inside: auto; page-break-inside: auto; }
-  .repository-figure { break-inside: avoid; page-break-inside: avoid; }
+  .repository-figure, .repository-ledger, .repository-activity, .repository-timeline, .repository-contributions { break-inside: avoid; page-break-inside: avoid; }
+  /* The avatar limit above must not shrink the pictures of the work. */
+  .document-page .repository-figure img { max-width: none; max-height: none; }
+  .document-page .repository-activity-row { font-size: 8.5pt; padding: 1.5pt 0; }
+  .document-page .repository-activity-row.is-head, .document-page .repository-activity-row.is-sum, .document-page .repository-activity-label { font-size: 7.5pt; }
+  .repository-activity-cell { height: 9pt; }
+  .repository-activity-chart { height: 16pt; }
+  .document-page .repository-contributions-summary { font-size: 9.5pt; }
+  .document-page .repository-contribution-row { padding: 4pt 0; font-size: 8.5pt; }
   .document-page[data-template="profile"] .document-section ~ .document-section .document-project:first-child { padding: 0 0 10pt; }
   .document-page .document-facts.repository-overview { gap: 8pt 0; }
   .document-page .document-facts.repository-overview [data-document-fact] p:last-child { margin-top: 3pt; font-size: 10pt; }

@@ -39,17 +39,21 @@ for (const locale of ["ko", "en"] as const) {
         const first = page.locator(".document-project").first();
         if (template === "brief") {
           await expect(first).toContainText(
-            locale === "ko" ? "TypeScript · 커밋 412회 (최근 1년 268회) · 릴리스 9회, 최신 v1.4.0 (2026.02)" : "TypeScript · Commits 412 (268 in the last year) · Releases 9, latest v1.4.0 (Feb 2026)",
+            locale === "ko" ? "TypeScript · 커밋 412 · 릴리스 9 · 스타 42" : "TypeScript · 412 commits · 9 releases · 42 stars",
           );
           await expect(page.locator(".repository-thumb img")).toHaveCount(2);
         } else if (template === "profile") {
           await expect(first.locator(".repository-shot img")).toHaveCount(1);
           await expect(first.locator(".repository-highlights li")).toHaveCount(3);
           await expect(first.locator(".repository-record")).toContainText("MIT");
+          await expect(first.locator(".repository-activity-chart span")).toHaveCount(12);
+          await expect(page.locator(".repository-contribution-row")).toHaveCount(2);
         } else {
           await expect(page.locator(".repository-overview")).toHaveCount(1);
           await expect(page.locator(".repository-timeline-row")).toHaveCount(3);
           await expect(page.locator(".repository-ledger-row")).toHaveCount(4);
+          await expect(page.locator(".repository-activity-row")).toHaveCount(5);
+          await expect(page.locator(".repository-contribution-row")).toHaveCount(2);
         }
       } else {
         const company = page.locator(".resume-company");

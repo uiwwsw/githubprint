@@ -5,6 +5,8 @@ import path from "path";
 import { unstable_cache } from "next/cache";
 import {
   mockGitHubProfile,
+  mockRepositoryDocumentActivityStart,
+  mockRepositoryDocumentContributions,
   mockRepositoryDocumentDetails,
   mockRepositoryDocumentProfile,
 } from "@/fixtures/mock-profile";
@@ -162,6 +164,8 @@ export type RepositoryDocumentEntry = {
   pushedAt: string | null;
   commitCount: number | null;
   releaseCount: number | null;
+  /** Default-branch commits per calendar month, oldest first; the last is the month in progress. */
+  monthlyCommits: number[] | null;
   /** Commits on the default branch during the last twelve months. */
   recentCommitCount: number | null;
   latestRelease: { tag: string; publishedAt: string | null } | null;
@@ -182,7 +186,21 @@ export type RepositoryDocumentProfile = {
   createdAt: string | null;
 };
 
+export type RepositoryDocumentContributions = {
+  total: number;
+  repositories: Array<{
+    name: string;
+    url: string;
+    mergedCount: number;
+    firstMergedAt: string;
+    lastMergedAt: string;
+  }>;
+};
+
 export type RepositoryDocument = {
+  /** First day (UTC) of the oldest month in each entry's monthlyCommits. */
+  activityStart: string | null;
+  contributions: RepositoryDocumentContributions | null;
   profile: RepositoryDocumentProfile | null;
   repositories: RepositoryDocumentEntry[];
 };
@@ -362,6 +380,12 @@ const GRAPHQL_REPOSITORY_SELECTION_QUERY = `
   }
 `;
 
+const ACTIVITY_MONTHS = 12;
+const MONTHLY_HISTORY_FIELDS = Array.from(
+  { length: ACTIVITY_MONTHS },
+  (_, index) => `m${index}: history(since: $t${index}, until: $t${index + 1}) { totalCount }`,
+).join(" ");
+
 const GRAPHQL_REPOSITORY_DETAIL_FIELDS = `
   fragment RepositoryDocumentFields on Repository {
     name url description homepageUrl isPrivate
@@ -373,7 +397,7 @@ const GRAPHQL_REPOSITORY_DETAIL_FIELDS = `
     licenseInfo { spdxId }
     releases { totalCount }
     latestRelease { tagName publishedAt }
-    defaultBranchRef { name target { ... on Commit { history { totalCount } recentHistory: history(since: $since) { totalCount } } } }
+    defaultBranchRef { name target { ... on Commit { history { totalCount } recentHistory: history(since: $since) { totalCount } ${MONTHLY_HISTORY_FIELDS} } } }
     readmeUpper: object(expression: "HEAD:README.md") { ... on Blob { text } }
     readmeLower: object(expression: "HEAD:readme.md") { ... on Blob { text } }
     packageManifest: object(expression: "HEAD:package.json") { ... on Blob { text } }
@@ -382,7 +406,10 @@ const GRAPHQL_REPOSITORY_DETAIL_FIELDS = `
 
 /** Repository names travel as variables, so a name can never alter the query text. */
 function buildRepositoryDetailQuery(count: number) {
-  const variables = Array.from({ length: count }, (_, index) => `$n${index}: String!`).join(", ");
+  const variables = [
+    ...Array.from({ length: count }, (_, index) => `$n${index}: String!`),
+    ...Array.from({ length: ACTIVITY_MONTHS + 1 }, (_, index) => `$t${index}: GitTimestamp!`),
+  ].join(", ");
   const fields = Array.from(
     { length: count },
     (_, index) => `r${index}: repository(owner: $owner, name: $n${index}) { ...RepositoryDocumentFields }`,
@@ -444,10 +471,11 @@ type GitHubRepositoryDocumentNode = {
   latestRelease: { tagName: string; publishedAt: string | null } | null;
   defaultBranchRef: {
     name: string;
-    target: {
+    target: ({
       history: { totalCount: number } | null;
       recentHistory: { totalCount: number } | null;
-    } | null;
+    } & Record<`m${number}`, { totalCount: number } | null | undefined>)
+      | null;
   } | null;
   readmeUpper: { text?: string | null } | null;
   readmeLower: { text?: string | null } | null;
@@ -809,9 +837,18 @@ async function fetchRepositoryDocumentGraph(username: string, accessToken: strin
     publicRepoCount: user.publicRepositories?.totalCount ?? null,
     createdAt: user.createdAt,
   };
-  if (!names.length) return { profile, pinned: [], recent: [] };
+  const contributions = fetchExternalContributions(username, accessToken);
+  if (!names.length)
+    return { profile, pinned: [], recent: [], activityStart: null, contributions: await contributions };
 
   const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  // Calendar months in UTC, oldest first; the last one is the month in progress.
+  const today = new Date();
+  const monthStarts = Array.from({ length: ACTIVITY_MONTHS + 1 }, (_, index) =>
+    new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - (ACTIVITY_MONTHS - 1) + index, 1),
+    ).toISOString(),
+  );
   const detail = await postRepositoryDocumentGraphQL<GitHubRepositoryDetailResponse>(
     accessToken,
     buildRepositoryDetailQuery(names.length),
@@ -819,6 +856,7 @@ async function fetchRepositoryDocumentGraph(username: string, accessToken: strin
       owner: username,
       since,
       ...Object.fromEntries(names.map((name, index) => [`n${index}`, name])),
+      ...Object.fromEntries(monthStarts.map((start, index) => [`t${index}`, start])),
     },
   );
   if (!detail?.data) return null;
@@ -830,6 +868,68 @@ async function fetchRepositoryDocumentGraph(username: string, accessToken: strin
     profile,
     pinned: nodes.slice(0, pinnedNames.length).filter(visible),
     recent: nodes.slice(pinnedNames.length).filter(visible),
+    activityStart: monthStarts[0],
+    contributions: await contributions,
+  };
+}
+
+const EXTERNAL_CONTRIBUTION_QUERY = `
+  query GitHubPrintExternalContributions($search: String!) {
+    search(query: $search, type: ISSUE, first: 100) {
+      issueCount
+      nodes { ... on PullRequest { mergedAt repository { nameWithOwner url isPrivate } } }
+    }
+  }
+`;
+
+/** Merged pull requests in public repositories owned by someone else, grouped by repository. */
+async function fetchExternalContributions(
+  username: string,
+  accessToken: string,
+): Promise<RepositoryDocumentContributions | null> {
+  const result = await postRepositoryDocumentGraphQL<{
+    data?: {
+      search?: {
+        issueCount: number;
+        nodes: Array<{
+          mergedAt?: string | null;
+          repository?: { nameWithOwner: string; url: string; isPrivate: boolean } | null;
+        } | null>;
+      } | null;
+    };
+    errors?: unknown[];
+  }>(accessToken, EXTERNAL_CONTRIBUTION_QUERY, {
+    // is:public keeps a broad token from ever listing work in private repositories.
+    search: `is:pr is:merged is:public author:${username} -user:${username} sort:updated-desc`,
+  });
+  const search = result?.data?.search;
+  if (!search) return null;
+  const groups = new Map<string, RepositoryDocumentContributions["repositories"][number]>();
+  for (const node of search.nodes) {
+    const repository = node?.repository;
+    if (!repository || repository.isPrivate || !node?.mergedAt) continue;
+    const group = groups.get(repository.nameWithOwner) ?? {
+      name: repository.nameWithOwner,
+      url: repository.url,
+      mergedCount: 0,
+      firstMergedAt: node.mergedAt,
+      lastMergedAt: node.mergedAt,
+    };
+    group.mergedCount += 1;
+    if (node.mergedAt < group.firstMergedAt) group.firstMergedAt = node.mergedAt;
+    if (node.mergedAt > group.lastMergedAt) group.lastMergedAt = node.mergedAt;
+    groups.set(repository.nameWithOwner, group);
+  }
+  const repositories = [...groups.values()].sort(
+    (left, right) =>
+      right.mergedCount - left.mergedCount || right.lastMergedAt.localeCompare(left.lastMergedAt),
+  );
+  if (!repositories.length) return null;
+  const listed = repositories.reduce((sum, repository) => sum + repository.mergedCount, 0);
+  return {
+    // The search reports every match; only the latest hundred are grouped below.
+    total: Math.max(search.issueCount, listed),
+    repositories: repositories.slice(0, 6),
   };
 }
 
@@ -1292,6 +1392,7 @@ const MOCK_REPOSITORY_DOCUMENT_DEFAULTS = {
   createdAt: null,
   commitCount: null,
   recentCommitCount: null,
+  monthlyCommits: null,
   releaseCount: null,
   latestRelease: null,
   license: null,
@@ -1360,6 +1461,12 @@ async function mapGraphNodeToEntry(
     pushedAt: node.pushedAt,
     commitCount: node.defaultBranchRef?.target?.history?.totalCount ?? null,
     recentCommitCount: node.defaultBranchRef?.target?.recentHistory?.totalCount ?? null,
+    monthlyCommits: node.defaultBranchRef?.target
+      ? Array.from(
+          { length: ACTIVITY_MONTHS },
+          (_, index) => node.defaultBranchRef?.target?.[`m${index}`]?.totalCount ?? 0,
+        )
+      : null,
     releaseCount: node.releases?.totalCount ?? null,
     latestRelease: node.latestRelease
       ? { tag: node.latestRelease.tagName, publishedAt: node.latestRelease.publishedAt }
@@ -1390,6 +1497,7 @@ function mapRestRepoToEntry(repo: GitHubRepoResponse, pinned: boolean): Reposito
     pushedAt: repo.pushed_at ?? null,
     commitCount: null,
     recentCommitCount: null,
+    monthlyCommits: null,
     releaseCount: null,
     latestRelease: null,
     license: null,
@@ -1413,7 +1521,12 @@ export async function getRepositoryDocument(
     process.env.NODE_ENV !== "production" &&
     readEnv("GITHUBPRINT_USE_FIXTURE", "GITFOLIO_USE_FIXTURE") === "1"
   ) {
-    return { profile: mockRepositoryDocumentProfile, repositories: buildMockRepositoryDocumentEntries() };
+    return {
+      activityStart: mockRepositoryDocumentActivityStart,
+      contributions: mockRepositoryDocumentContributions,
+      profile: mockRepositoryDocumentProfile,
+      repositories: buildMockRepositoryDocumentEntries(),
+    };
   }
 
   const { accessToken } = authContext;
@@ -1428,7 +1541,12 @@ export async function getRepositoryDocument(
       Promise.all(graph.pinned.map((node) => mapGraphNodeToEntry(node, true, username))),
       Promise.all(graph.recent.map((node) => mapGraphNodeToEntry(node, false, username))),
     ]);
-    return { profile: graph.profile, repositories: [...pinned, ...recent, ...privateEntries] };
+    return {
+      activityStart: graph.activityStart,
+      contributions: graph.contributions,
+      profile: graph.profile,
+      repositories: [...pinned, ...recent, ...privateEntries],
+    };
   }
 
   // GraphQL unavailable: keep the document usable with the plain public list.
@@ -1437,6 +1555,8 @@ export async function getRepositoryDocument(
     { accessToken, disableCache: true },
   );
   return {
+    activityStart: null,
+    contributions: null,
     profile: null,
     repositories: [
       ...publicRepos

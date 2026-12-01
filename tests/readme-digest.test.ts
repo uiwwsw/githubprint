@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { digestReadme } from "../lib/readme-digest";
+import { digestReadme, isNearDuplicate } from "../lib/readme-digest";
 
 test("null input returns empty digest", () => {
   const result = digestReadme(null, { owner: "acme", repo: "widget", branch: "main" });
@@ -264,7 +264,7 @@ test("list items longer than 110 characters are cut with ellipsis", () => {
 test("checkbox markers are removed from list items", () => {
   const markdown = `# Project
 
-## Roadmap
+## Features
 
 - [x] Completed feature
 - [ ] Planned feature
@@ -379,4 +379,161 @@ test("path segments are properly URL-encoded", () => {
   const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
 
   assert.equal(result.imageUrl, "https://raw.githubusercontent.com/owner/repo/main/docs/my%20image%20(copy).png");
+});
+
+test("HTML h1 heading is converted to markdown heading", () => {
+  const markdown = `<h1>My Project</h1>
+
+This is the introduction paragraph.
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.equal(result.intro, "This is the introduction paragraph.");
+});
+
+test("HTML heading with inner tags is stripped", () => {
+  const markdown = `<h2>Project <strong>Name</strong></h2>
+
+This is the introduction text that should be extracted.
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.equal(result.intro, "This is the introduction text that should be extracted.");
+});
+
+test("centered HTML h1 block is converted correctly", () => {
+  const markdown = `<div align="center">
+<h1>GitHubPrint</h1>
+<p>Turn GitHub into a considered document.</p>
+<a href="https://a.dev">Live</a> · <a href="#en">English</a> · <a href="#ko">한국어</a>
+</div>
+
+GitHubPrint reads your pinned repositories and prepares a document you can save as PDF.`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  // The intro should be "Turn GitHub into a considered document." (39 chars)
+  // OR "GitHubPrint reads..." but NOT both
+  assert.ok(result.intro);
+  assert.ok(!result.intro.includes("Live"));
+  assert.ok(!result.intro.startsWith("GitHubPrint Turn"));
+  assert.ok(
+    result.intro === "Turn GitHub into a considered document." ||
+      result.intro === "GitHubPrint reads your pinned repositories and prepares a document you can save as PDF.",
+  );
+});
+
+test("navigation row with 2+ links and few other chars is dropped", () => {
+  const markdown = `# Project
+
+Test real pages with any API response. Keep your application code untouched for every run.
+[Live demo ↗](https://x.dev) · [Quick start](#quick-start) · [API guide](#api)
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.equal(
+    result.intro,
+    "Test real pages with any API response. Keep your application code untouched for every run.",
+  );
+});
+
+test("inline link run is cut from the line", () => {
+  const markdown = `# Project
+
+This is prose text with content. [Link one](http://a.dev) · [Link two](http://b.dev)
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.equal(result.intro, "This is prose text with content.");
+});
+
+test("list under non-feature heading is skipped", () => {
+  const markdown = `# Project
+
+This is the introduction paragraph.
+
+## Story map
+
+- First item in story map
+- Second item in story map
+
+## Features
+
+- Actual feature one
+- Actual feature two
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.deepEqual(result.highlights, ["Actual feature one", "Actual feature two"]);
+});
+
+test("list directly after intro with no heading is accepted", () => {
+  const markdown = `# Project
+
+This is the introduction paragraph with enough text to be valid.
+
+- Feature one item
+- Feature two item
+- Feature three item
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.deepEqual(result.highlights, ["Feature one item", "Feature two item", "Feature three item"]);
+});
+
+test("list under heading matching feature pattern is accepted", () => {
+  const markdown = `# Project
+
+This is the introduction paragraph.
+
+## Why use this
+
+- Benefit one
+- Benefit two
+
+## What it does
+
+- Feature one
+- Feature two
+`;
+
+  const result = digestReadme(markdown, { owner: "owner", repo: "repo", branch: "main" });
+
+  assert.deepEqual(result.highlights, ["Benefit one", "Benefit two"]);
+});
+
+test("isNearDuplicate returns true for similar texts", () => {
+  const a = "Test real Next.js pages with any API response. Change data from DevTools.";
+  const b = "Test real Next.js pages with any API response. Change API data from DevTools. Preview the page.";
+
+  assert.equal(isNearDuplicate(a, b), true);
+});
+
+test("isNearDuplicate returns false for different texts", () => {
+  const a = "A YAML visual novel engine for browser games";
+  const b = "Type your story. Play your novel.";
+
+  assert.equal(isNearDuplicate(a, b), false);
+});
+
+test("isNearDuplicate returns false when one input is null", () => {
+  assert.equal(isNearDuplicate(null, "some text"), false);
+  assert.equal(isNearDuplicate("some text", null), false);
+  assert.equal(isNearDuplicate(null, null), false);
+});
+
+test("isNearDuplicate returns false when one input is undefined", () => {
+  assert.equal(isNearDuplicate(undefined, "some text"), false);
+  assert.equal(isNearDuplicate("some text", undefined), false);
+});
+
+test("isNearDuplicate returns false when texts have fewer than 3 tokens", () => {
+  assert.equal(isNearDuplicate("x", "y"), false);
+  assert.equal(isNearDuplicate("ab cd", "ab cd ef gh"), false);
 });

@@ -16,15 +16,31 @@ export function digestReadme(
   let cleaned = markdown.slice(0, 20000).replace(/\r\n/g, "\n");
   cleaned = cleaned.replace(/<!--[\s\S]*?-->/g, "");
 
+  // Convert HTML headings to markdown headings
+  cleaned = convertHtmlHeadings(cleaned);
+
   // Remove fenced code blocks
   cleaned = cleaned.replace(/^```[\s\S]*?^```$/gm, "");
   cleaned = cleaned.replace(/^~~~[\s\S]*?^~~~$/gm, "");
 
   const imageUrl = extractImageUrl(cleaned, context);
   const intro = extractIntro(cleaned);
+  // A trailing row of short labels joined by dots is a menu that survived as plain text.
+  const prose = intro?.replace(/(?:\s*[^.·|]{1,28}\s[·|•]){2,}\s*[^.·|]{1,28}$/u, "").trim() ?? null;
+
   const highlights = extractHighlights(cleaned, intro);
 
-  return { intro, highlights, imageUrl };
+  return { intro: prose && prose.length >= 30 ? prose : null, highlights, imageUrl };
+}
+
+function convertHtmlHeadings(text: string): string {
+  // Match <h1> through <h6> (case-insensitive, may span lines)
+  return text.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (match, level, content) => {
+    // Strip all inner HTML tags from content
+    const plainContent = content.replace(/<[^>]+>/g, "").trim();
+    const hashes = "#".repeat(parseInt(level, 10));
+    return `\n\n${hashes} ${plainContent}\n\n`;
+  });
 }
 
 function extractImageUrl(
@@ -241,12 +257,16 @@ function extractIntro(markdown: string): string | null {
       continue;
     }
 
-    const plainText = toPlainText(trimmed);
+    // Filter out navigation rows from the block
+    const cleanedBlock = filterNavigationRows(trimmed);
+    if (!cleanedBlock) continue;
+
+    const plainText = toPlainText(cleanedBlock);
 
     if (plainText.length < 30) continue;
 
     // Check if raw block is only images/links/HTML
-    const withoutMarkup = trimmed
+    const withoutMarkup = cleanedBlock
       .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, "")
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/<[^>]+>/g, "")
@@ -291,6 +311,48 @@ function extractIntro(markdown: string): string | null {
   return null;
 }
 
+function filterNavigationRows(text: string): string | null {
+  const lines = text.split("\n");
+  const keptLines: string[] = [];
+
+  for (let line of lines) {
+    // Count links in the line
+    const mdLinks = [...line.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)];
+    const htmlLinks = [...line.matchAll(/<a\s[^>]*>[\s\S]*?<\/a>/gi)];
+    const totalLinks = mdLinks.length + htmlLinks.length;
+
+    if (totalLinks >= 2) {
+      // Remove all markdown and HTML links (including their text)
+      let testLine = line.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "");
+      testLine = testLine.replace(/<a\s[^>]*>[\s\S]*?<\/a>/gi, "");
+
+      // Count non-space characters that are not separators
+      const nonSeparator = testLine.replace(/[·|•\-/↗→\s]/g, "").length;
+
+      if (nonSeparator < 12) {
+        // This is a link row, skip it
+        continue;
+      }
+    }
+
+    // Check for inline link runs (2+ links separated by separators)
+    // Match pattern: [text](url) separator [text](url)
+    const linkRunPattern = /(\[[^\]]+\]\([^)]+\))\s*[·|•]\s*(\[[^\]]+\]\([^)]+\))/;
+    const linkRunMatch = line.match(linkRunPattern);
+    if (linkRunMatch) {
+      // Cut from the first link in the run to the end
+      const cutPosition = linkRunMatch.index!;
+      line = line.slice(0, cutPosition).trim();
+    }
+
+    if (line) {
+      keptLines.push(line);
+    }
+  }
+
+  return keptLines.length > 0 ? keptLines.join("\n") : null;
+}
+
 function extractHighlights(markdown: string, intro: string | null): string[] {
   const blocks = markdown.split(/\n\s*\n/);
 
@@ -306,12 +368,22 @@ function extractHighlights(markdown: string, intro: string | null): string[] {
     }
   }
 
+  // Track the most recent heading after the intro
+  let lastHeading: string | null = null;
+
   // A feature list sits near the top; a list found deep in the manual is about something else.
   let distance = 0;
-  for (let i = startIndex; i < blocks.length && i < startIndex + 10 && distance < 2400; i++) {
+  for (let i = startIndex; i < blocks.length && i < startIndex + 18 && distance < 5000; i++) {
     const block = blocks[i];
     distance += block.length;
     const lines = block.split("\n");
+
+    // Check if this block is a heading
+    const firstLine = lines[0].trim();
+    if (firstLine.startsWith("#")) {
+      lastHeading = firstLine.replace(/^#+\s*/, "");
+      continue;
+    }
 
     // Check if this is a list block
     const listItems: string[] = [];
@@ -334,6 +406,14 @@ function extractHighlights(markdown: string, intro: string | null): string[] {
     const tocCount = listItems.filter((item) => /^\[.+\]\(#.+\)/.test(item)).length;
     if (tocCount > listItems.length / 2) {
       continue;
+    }
+
+    // Verify the list is about features
+    if (lastHeading !== null) {
+      const featureHeadingPattern = /feature|highlight|why|what (it|you)|differ|benefit|overview|기능|특징|장점|주요|핵심|왜|다른 점|다릅|할 수 있/i;
+      if (!featureHeadingPattern.test(lastHeading)) {
+        continue;
+      }
     }
 
     // Process list items
@@ -365,4 +445,38 @@ function extractHighlights(markdown: string, intro: string | null): string[] {
   }
 
   return [];
+}
+
+/** True when two short texts say nearly the same thing (used to avoid printing a README intro that repeats the repository description). */
+export function isNearDuplicate(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) {
+    return false;
+  }
+
+  // Normalize: lowercase, replace non-letter/digit with space, split, filter short tokens
+  const normalize = (text: string): Set<string> => {
+    const tokens = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .split(" ")
+      .filter((token) => token.length >= 2);
+    return new Set(tokens);
+  };
+
+  const setA = normalize(a);
+  const setB = normalize(b);
+
+  // Need at least 3 tokens in each
+  if (setA.size < 3 || setB.size < 3) {
+    return false;
+  }
+
+  // Calculate intersection
+  const intersection = new Set([...setA].filter((token) => setB.has(token)));
+
+  // Calculate similarity ratio
+  const smallerSize = Math.min(setA.size, setB.size);
+  const similarity = intersection.size / smallerSize;
+
+  return similarity >= 0.6;
 }

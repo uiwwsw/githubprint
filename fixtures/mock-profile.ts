@@ -1,5 +1,6 @@
 import type {
   GitHubSourceData,
+  RepositoryDocumentContributions,
   RepositoryDocumentEntry,
   RepositoryDocumentProfile,
 } from "@/lib/github";
@@ -42,6 +43,28 @@ export const mockRepositoryDocumentProfile: RepositoryDocumentProfile = {
   createdAt: "2022-05-10T09:00:00.000Z",
 };
 
+export const mockRepositoryDocumentActivityStart = "2025-04-01T00:00:00.000Z";
+
+export const mockRepositoryDocumentContributions: RepositoryDocumentContributions = {
+  total: 14,
+  repositories: [
+    {
+      name: "example-org/design-tokens",
+      url: "https://github.com/example-org/design-tokens",
+      mergedCount: 9,
+      firstMergedAt: "2024-06-12T09:00:00.000Z",
+      lastMergedAt: "2025-11-03T09:00:00.000Z",
+    },
+    {
+      name: "example-org/docs-site",
+      url: "https://github.com/example-org/docs-site",
+      mergedCount: 5,
+      firstMergedAt: "2025-02-20T09:00:00.000Z",
+      lastMergedAt: "2025-09-18T09:00:00.000Z",
+    },
+  ],
+};
+
 export const mockRepositoryDocumentDetails: Record<
   string,
   Pick<
@@ -50,6 +73,7 @@ export const mockRepositoryDocumentDetails: Record<
     | "createdAt"
     | "commitCount"
     | "recentCommitCount"
+    | "monthlyCommits"
     | "releaseCount"
     | "latestRelease"
     | "license"
@@ -67,6 +91,7 @@ export const mockRepositoryDocumentDetails: Record<
     createdAt: "2025-10-02T09:00:00.000Z",
     commitCount: 412,
     recentCommitCount: 268,
+    monthlyCommits: [8, 14, 6, 0, 12, 21, 44, 38, 27, 31, 46, 21],
     releaseCount: 9,
     latestRelease: { tag: "v1.4.0", publishedAt: "2026-02-20T09:00:00.000Z" },
     license: "MIT",
@@ -91,6 +116,7 @@ export const mockRepositoryDocumentDetails: Record<
     createdAt: "2025-03-11T09:00:00.000Z",
     commitCount: 138,
     recentCommitCount: 41,
+    monthlyCommits: [9, 11, 6, 0, 0, 4, 0, 3, 0, 5, 3, 0],
     releaseCount: 0,
     latestRelease: null,
     license: "MIT",
@@ -111,6 +137,7 @@ export const mockRepositoryDocumentDetails: Record<
     createdAt: "2024-11-05T09:00:00.000Z",
     commitCount: 76,
     recentCommitCount: 12,
+    monthlyCommits: [0, 0, 3, 0, 0, 0, 5, 0, 0, 2, 2, 0],
     releaseCount: 2,
     latestRelease: { tag: "v0.2.0", publishedAt: "2025-12-01T09:00:00.000Z" },
     license: null,
