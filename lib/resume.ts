@@ -244,6 +244,7 @@ const resumeItemSchema = z.object({
 
 const resumeExperienceSchema = resumeItemSchema.extend({
   id: nonEmptyStringSchema.optional(),
+  tech: z.array(localizedTextSchema).optional(),
 });
 
 const resumeProjectSchema = resumeItemSchema.extend({
@@ -363,7 +364,7 @@ export type ResumeProject = ResumeEntry & {
   tech: string[];
 };
 
-export type ResumeExperience = ResumeEntry & { id?: string };
+export type ResumeExperience = ResumeEntry & { id?: string; tech?: string[] };
 
 export type ResumeSkillGroup = {
   items: string[];
@@ -1552,8 +1553,8 @@ function normalizeProject(
     repoUpdatedAt = ownedRepo?.updatedAt;
     repoDescription = ownedRepo?.description ?? undefined;
     projectLabels = ownedRepo?.projectLabels ?? [];
-    if (ownedRepo?.language && !tech.includes(ownedRepo.language))
-      tech.push(ownedRepo.language);
+    // The repository language only fills in when the author listed no stack.
+    if (ownedRepo?.language && tech.length === 0) tech.push(ownedRepo.language);
 
     projectLinks.unshift({
       kind: "repo",
@@ -1913,7 +1914,12 @@ export function parseResumeYamlDocument(source: string) {
             `experience[${index}].id`,
             warnings,
           );
-          return [{ ...sanitized, id }];
+          const tech = sanitizeLocalizedTextArray(
+            item.tech,
+            `experience[${index}].tech`,
+            warnings,
+          );
+          return [{ ...sanitized, id, ...(tech !== undefined ? { tech } : {}) }];
         })
       : parsed.experience === undefined
         ? undefined
@@ -2173,6 +2179,8 @@ export function buildResumeDocument(
           `experience[${index}]`,
         ),
         id: item.id?.trim(),
+        tech:
+          item.tech?.map((value) => pickLocalizedText(value, options.locale)).filter(Boolean) ?? [],
       })),
     ),
     allProjects: [],

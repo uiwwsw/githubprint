@@ -104,6 +104,9 @@ export const documentCopy = {
     layout: "인쇄 간격",
     comfortable: "여유롭게",
     compact: "촘촘하게",
+    length: "분량",
+    lengthFull: "전체",
+    lengthShort: "요약 (상세 설명 제외)",
     guide: "저장 안내",
     sampleTitle: "예시 문서",
     sampleSubtitle:
@@ -217,6 +220,9 @@ export const documentCopy = {
     layout: "Print spacing",
     comfortable: "Comfortable",
     compact: "Compact",
+    length: "Length",
+    lengthFull: "Full",
+    lengthShort: "Short (without details)",
     guide: "Export guide",
     sampleTitle: "Example documents",
     sampleSubtitle:

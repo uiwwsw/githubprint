@@ -5,8 +5,11 @@ import {
 } from "@/components/result/document-shell";
 import { getResumeCopy } from "@/lib/resume-copy";
 import {
-  buildResumeProjectEvidenceSummary,
-  formatResumeProjectLabel,
+  dedupeResumeDetails,
+  formatResumeDuration,
+  mergeResumeHeaderLinks,
+} from "@/lib/resume-format";
+import {
   formatResumeDateRange,
   groupResumeProjects,
   isResumeHighlightSectionId,
@@ -237,10 +240,13 @@ function HighlightSectionContent({
                 {entry.subtitle}
               </p>
             ) : null}
-            <h3 className="mt-2 break-words text-[1.45rem] font-semibold leading-tight tracking-[-0.01em] text-neutral-950">
+            <h3 className="break-words font-semibold leading-snug tracking-[-0.01em] text-neutral-950">
               {entry.title}
             </h3>
-            {entry.bullets.length > 0 ? (
+            {entry.bullets.length === 1 ? (
+              // One sentence under a heading reads as prose, not as a list of one.
+              <p className="mt-2 text-sm leading-7 text-neutral-700">{entry.bullets[0]}</p>
+            ) : entry.bullets.length > 0 ? (
               <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-7 text-neutral-700">
                 {entry.bullets.map((bullet, index) => (
                   <li key={`${entry.title}-${index}`}>{bullet}</li>
@@ -248,7 +254,7 @@ function HighlightSectionContent({
               </ul>
             ) : null}
             {entry.detailsMarkdown ? (
-              <div className="mt-3">
+              <div className="resume-detail mt-3">
                 <MarkdownContent markdown={entry.detailsMarkdown} />
               </div>
             ) : null}
@@ -316,16 +322,30 @@ function LinkRow({
   );
 }
 
+/** Details that only repeat the bullets above are dropped; what is left may be nothing. */
+function ResumeDetails({ bullets, markdown }: { bullets: string[]; markdown?: string }) {
+  const details = markdown ? dedupeResumeDetails(markdown, bullets) : "";
+  return details ? (
+    <div className="resume-detail mt-4">
+      <MarkdownContent markdown={details} />
+    </div>
+  ) : null;
+}
+
 function ResumeEntryBlock({
+  asOf,
   children,
   entry,
+  tech = [],
   experience = false,
   locale,
 }: {
+  asOf: string;
   children?: ReactNode;
   entry: ResumeEntry;
   experience?: boolean;
   locale: Locale;
+  tech?: string[];
 }) {
   const dateRange = formatResumeDateRange(
     entry.start,
@@ -333,6 +353,10 @@ function ResumeEntryBlock({
     entry.current,
     locale,
   );
+  // Tenure is only meaningful for a period of employment.
+  const duration = experience
+    ? formatResumeDuration(entry.start, entry.end, entry.current, locale, asOf)
+    : undefined;
 
   return (
     <article
@@ -356,8 +380,9 @@ function ResumeEntryBlock({
           ) : null}
         </div>
         {dateRange ? (
-          <p className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-600">
+          <p className="resume-period shrink-0 rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-600">
             {dateRange}
+            {duration ? <span className="resume-duration"> · {duration}</span> : null}
           </p>
         ) : null}
       </div>
@@ -372,10 +397,10 @@ function ResumeEntryBlock({
         </ul>
       ) : null}
 
-      {entry.detailsMarkdown ? (
-        <div className="mt-4">
-          <MarkdownContent markdown={entry.detailsMarkdown} />
-        </div>
+      <ResumeDetails bullets={entry.bullets} markdown={entry.detailsMarkdown} />
+
+      {tech.length > 0 ? (
+        <p className="resume-tech mt-3 text-xs text-neutral-600">{tech.join(" · ")}</p>
       ) : null}
 
       {entry.links.length > 0 ? (
@@ -408,17 +433,14 @@ function ResumeProjectBlock({
     project.current,
     locale,
   );
-  const localizedProjectLabels = project.projectLabels.map((label) =>
-    formatResumeProjectLabel(label, locale),
-  );
-  const projectEvidenceSummary = authoredOnly ? "" : buildResumeProjectEvidenceSummary(
-    project,
-    locale,
-  );
+  // The author's own subtitle wins; the repository description only fills an empty line.
   const showRepoDescription =
-    !authoredOnly &&
-    Boolean(project.repoDescription) &&
-    project.repoDescription !== project.subtitle;
+    !authoredOnly && Boolean(project.repoDescription) && !project.subtitle;
+  // Without authored dates, the repository's creation month is the only date there is.
+  const repoStart =
+    !authoredOnly && !dateRange && project.repoCreatedAt
+      ? `${copy.shared.githubStart}: ${formatResumeDateRange(project.repoCreatedAt, undefined, false, locale)}`
+      : undefined;
 
   return (
     <article className="resume-entry rounded-[1.2rem] border border-black/[0.08] bg-white p-4 sm:p-5">
@@ -436,44 +458,12 @@ function ResumeProjectBlock({
             <p className="text-sm text-neutral-500">{project.location}</p>
           ) : null}
         </div>
-        {dateRange ? (
-          <p className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-600">
-            {dateRange}
+        {dateRange ?? repoStart ? (
+          <p className="resume-period shrink-0 rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-600">
+            {dateRange ?? repoStart}
           </p>
         ) : null}
       </div>
-
-      {!authoredOnly && project.repoCreatedAt ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-600">
-            {copy.shared.githubStart}:{" "}
-            {formatResumeDateRange(
-              project.repoCreatedAt,
-              undefined,
-              false,
-              locale,
-            )}
-          </span>
-        </div>
-      ) : null}
-
-      {!authoredOnly && localizedProjectLabels.length > 0 ? (
-        <div className="mt-4 rounded-[1rem] bg-black/[0.025] p-4">
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-neutral-500">
-            {copy.template.projectProfile}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {localizedProjectLabels.map((label) => (
-              <span
-                className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
-                key={`${project.title}-${label}`}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {showRepoDescription ? (
         <p className="mt-4 text-sm leading-7 text-neutral-700">
@@ -481,23 +471,8 @@ function ResumeProjectBlock({
         </p>
       ) : null}
 
-      {projectEvidenceSummary ? (
-        <p className="mt-4 text-sm leading-7 text-neutral-700">
-          {projectEvidenceSummary}
-        </p>
-      ) : null}
-
       {project.tech.length > 0 ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {project.tech.map((tech) => (
-            <span
-              className="rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-700"
-              key={tech}
-            >
-              {tech}
-            </span>
-          ))}
-        </div>
+        <p className="resume-tech mt-2 text-xs text-neutral-600">{project.tech.join(" · ")}</p>
       ) : null}
 
       {project.bullets.length > 0 ? (
@@ -510,14 +485,10 @@ function ResumeProjectBlock({
         </ul>
       ) : null}
 
-      {project.detailsMarkdown ? (
-        <div className="mt-4">
-          <MarkdownContent markdown={project.detailsMarkdown} />
-        </div>
-      ) : null}
+      <ResumeDetails bullets={project.bullets} markdown={project.detailsMarkdown} />
 
       {project.links.length > 0 ? (
-        <div className="mt-4">
+        <div className="mt-3">
           <LinkRow
             links={project.links}
             locale={locale}
@@ -530,12 +501,34 @@ function ResumeProjectBlock({
 }
 
 function CustomSectionContent({
+  asOf,
   locale,
   section,
 }: {
+  asOf: string;
   locale: Locale;
   section: ResumeCustomSection;
 }) {
+  // Certificates, courses and the like carry a name, an issuer and a date: one line each.
+  const plain = section.items.every(
+    (item) => item.bullets.length === 0 && !item.detailsMarkdown && item.links.length === 0,
+  );
+  if (section.layout !== "chips" && plain) {
+    return (
+      <div className="resume-rows">
+        {section.items.map((item) => (
+          <p className="resume-row text-sm" key={`${section.id}-${item.title}`}>
+            <span className="font-medium">{item.title}</span>
+            {item.subtitle ? <span className="resume-row-note">{item.subtitle}</span> : null}
+            <span className="resume-row-date">
+              {formatResumeDateRange(item.start, item.end, item.current, locale) ?? ""}
+            </span>
+          </p>
+        ))}
+      </div>
+    );
+  }
+
   if (section.layout === "chips") {
     return (
       <div className="flex flex-wrap gap-2">
@@ -557,6 +550,7 @@ function CustomSectionContent({
     >
       {section.items.map((item) => (
         <ResumeEntryBlock
+          asOf={asOf}
           entry={item}
           key={`${section.id}-${item.title}`}
           locale={locale}
@@ -585,8 +579,10 @@ export function ResumeTemplate({
   const resolvedAvatarUrl = resume.basics.avatarPath
     ? `/api/resume-asset?path=${encodeURIComponent(resume.basics.avatarPath)}${resume.source.assetContext ? `&config=${encodeURIComponent(resume.source.assetContext)}` : ""}`
     : (resume.basics.avatarUrl ?? avatarUrl);
-  const topLinks = resume.basics.links.filter(
-    (link) => link.kind !== "contact",
+  const topLinks = mergeResumeHeaderLinks(
+    profileUrl,
+    resume.basics.website,
+    resume.basics.links,
   );
   const { byExperience, standalone } = groupResumeProjects(resume);
   const highlightSection = resume.customSections.find((section) =>
@@ -595,22 +591,6 @@ export function ResumeTemplate({
   const trailingSections = resume.customSections.filter(
     (section) => !isResumeHighlightSectionId(section.id),
   );
-
-  if (resume.basics.website) {
-    topLinks.unshift({
-      kind: "other",
-      label: resume.basics.website,
-      url: resume.basics.website,
-    });
-  }
-
-  if (profileUrl) {
-    topLinks.unshift({
-      kind: "repo",
-      label: "GitHub",
-      url: profileUrl,
-    });
-  }
 
   return (
     <DocumentShell
@@ -691,7 +671,9 @@ export function ResumeTemplate({
                 const projects = entry.id ? byExperience.get(entry.id) : undefined;
                 return (
                   <ResumeEntryBlock
+                    asOf={generatedAt}
                     entry={entry}
+                    tech={entry.tech}
                     experience
                     key={`${entry.id ?? entry.title}-${index}`}
                     locale={locale}
@@ -739,6 +721,7 @@ export function ResumeTemplate({
             <div className="space-y-4">
               {resume.education.map((entry) => (
                 <ResumeEntryBlock
+                  asOf={generatedAt}
                   entry={entry}
                   key={entry.title}
                   locale={locale}
@@ -750,27 +733,13 @@ export function ResumeTemplate({
 
         {resume.skills.length > 0 ? (
           <ResumeSection title={copy.template.sections.skills}>
-            <div className="space-y-4">
+            <div className="resume-skills">
               {resume.skills.map((group, index) => (
-                <div
-                  className="resume-entry rounded-[1.2rem] border border-black/[0.08] bg-white p-4 sm:p-5"
-                  key={`${group.title ?? "skills"}-${index}`}
-                >
+                <div className="resume-skill-row" key={`${group.title ?? "skills"}-${index}`}>
                   {group.title ? (
-                    <p className="text-sm font-medium text-neutral-900">
-                      {group.title}
-                    </p>
+                    <p className="text-sm font-medium text-neutral-900">{group.title}</p>
                   ) : null}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {group.items.map((item) => (
-                      <span
-                        className="rounded-full border border-black/[0.08] bg-black/[0.025] px-3 py-1.5 text-xs text-neutral-700"
-                        key={item}
-                      >
-                        {item}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="text-sm leading-7 text-neutral-700">{group.items.join(" · ")}</p>
                 </div>
               ))}
             </div>
@@ -782,7 +751,7 @@ export function ResumeTemplate({
           .map((section) => (
             <ResumeSection key={section.id} title={section.title}>
               {section.items.length > 0 ? (
-                <CustomSectionContent locale={locale} section={section} />
+                <CustomSectionContent asOf={generatedAt} locale={locale} section={section} />
               ) : (
                 <p className="text-sm leading-7 text-neutral-500">
                   {copy.template.emptyState}

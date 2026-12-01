@@ -308,6 +308,11 @@ projects:
 - `links[]` optional
 - `detailsMarkdown` optional
 
+### `experience[]` 추가 필드
+
+- `id` optional: 프로젝트의 `experienceId`와 연결
+- `tech[]` optional: 그 경력에서 쓴 기술. 본문 아래 한 줄로 표시
+
 ### `projects[]`
 
 - 공통 항목 전부 지원
@@ -315,7 +320,20 @@ projects:
 - `liveUrl` optional
 - `tech[]` optional
 
+## 문서가 정리해 주는 것
+
+- 경력에는 시작·종료 날짜로 계산한 근속 기간이 날짜 옆에 붙습니다. 재직 중이면 문서를 만든 날까지 셉니다.
+- `detailsMarkdown` 안에서 `bullets`와 같은 문장은 한 번만 표시합니다. 본문에는 bullets에 없는 내용만 적으면 됩니다.
+- 상단 링크는 주소가 같으면 하나만 표시합니다. GitHub 프로필, `website`, `links[]` 순서로 먼저 나온 것을 씁니다.
+- `tech[]`와 `skills`는 한 줄로 표시합니다. 프로젝트에 `tech[]`를 적지 않았을 때만 저장소의 주 언어를 대신 씁니다.
+- 프로젝트에 `subtitle`을 적으면 저장소 설명은 표시하지 않습니다. 날짜를 적지 않으면 저장소를 만든 달을 표시합니다.
+- 제목·기관·날짜만 있는 `customSections` 항목(교육, 자격 등)은 한 줄씩 표로 표시합니다.
+- 결과 화면의 **분량**에서 "요약"을 고르면 `detailsMarkdown`을 빼고 인쇄·저장합니다. 원본은 바뀌지 않습니다.
+
 ## migration 메모
+
+- `사용 기술: A, B` 같은 본문 줄은 `experience[].tech`로 옮기세요.
+- `detailsMarkdown`에 `bullets`를 다시 적었다면 지우세요. 겹치는 문장은 어차피 한 번만 표시됩니다.
 
 - 새로 작성할 때는 `resume.yaml`과 `resume.en.yaml`를 분리하세요.
 - 기존의 `{ ko: "...", en: "..." }` 또는 `markdown: { ko: "...", en: "..." }` 방식은 legacy입니다.
