@@ -4,8 +4,8 @@ GitHubPrint uses private data when you select private repositories for a documen
 
 | Choice | Read | Included in PDF, Word, and HTML |
 | --- | --- | --- |
-| Repository list: Public only (default) | Public owned repository metadata | Names, descriptions, links, primary languages, and star and fork counts for up to five repositories |
-| Repository list: Include private repositories | Public metadata and metadata for up to three selected, owned private repositories | Public entries and the selected private entries, marked Private |
+| Repository list: Public only (default) | Public owned repository metadata | Up to six pinned and four recently pushed repositories: names, descriptions, links, language breakdown, creation and last-push months, default-branch commit and release counts, latest release tag, license, topics, and star and fork counts |
+| Repository list: Include private repositories | Public metadata and metadata for up to three selected, owned private repositories | Public entries and the selected private entries, marked Private. Private entries show the description, primary language, topics, months, and star and fork counts; their language breakdown, commits, and releases are not requested |
 | Resume only | The owner's `resume` repository and referenced files | Authored content and public linked-project metadata |
 
 A private resume can include authored contact details, career history, and links in its saved files.

@@ -217,7 +217,17 @@ test("a broad token does not trigger private reads in public mode", async () => 
 test("repository documents expose only public and explicitly selected metadata", async () => {
   const publicEntries = await getRepositoryDocumentEntries(fixture.username, auth, []);
   assert.deepEqual(publicEntries.map((repo) => repo.name), ["public-project"]);
-  assert.deepEqual(fixture.calls.map((call) => call.path), [`/users/${fixture.username}/repos`]);
+  assert.deepEqual(fixture.calls.map((call) => call.path), ["/graphql"]);
+  assert.equal(publicEntries[0].pinned, true);
+  assert.equal(publicEntries[0].commitCount, 57);
+  assert.equal(publicEntries[0].releaseCount, 3);
+  assert.equal(publicEntries[0].license, "MIT");
+  assert.equal(publicEntries[0].latestRelease.tag, "v1.2.0");
+  assert.deepEqual(publicEntries[0].languages, [
+    { name: "TypeScript", share: 0.75 },
+    { name: "CSS", share: 0.25 },
+  ]);
+  assert.ok(!JSON.stringify(publicEntries).includes("SENTINEL"));
 
   fixture.reset();
   const entries = await getRepositoryDocumentEntries(fixture.username, auth, ["private-atlas"]);
@@ -225,11 +235,30 @@ test("repository documents expose only public and explicitly selected metadata",
     ["public-project", "public", "TypeScript", 20, 0],
     ["private-atlas", "private", "TypeScript", 0, 0],
   ]);
+  assert.equal(entries[0].pinned, true);
+  assert.equal(entries[1].pinned, false);
+  assert.equal(entries[1].commitCount, null);
   assert.deepEqual(
     fixture.calls.filter((call) => call.path.startsWith("/repos/")).map((call) => call.path),
     [`/repos/${fixture.username}/private-atlas`],
   );
   assert.ok(fixture.calls.every((call) => call.cache === "no-store"));
+});
+
+test("repository documents fall back to the REST list when GraphQL fails", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (url.includes("/graphql")) {
+      return Response.json({ message: "fail" }, { status: 502 });
+    }
+    return realFetch(input, init);
+  };
+  const entries = await getRepositoryDocumentEntries(fixture.username, auth, []);
+  assert.deepEqual(entries.map((repo) => repo.name), ["public-project"]);
+  assert.equal(entries[0].pinned, false);
+  assert.deepEqual(entries[0].languages, []);
+  globalThis.fetch = fixture.mockFetch;
 });
 
 test("private access fails before network requests with public_repo-only scope", async () => {

@@ -33,12 +33,16 @@ for (const locale of ["ko", "en"] as const) {
         );
       }
       if (template !== "resume") {
-        const repositories = page.locator(".repository-entries a");
+        const repositories = page.locator(".repository-entries h3 a");
         await expect(repositories).toHaveText(["githubprint-web", "proto-kit", "doc-polish"]);
         await expect(repositories.first()).toHaveAttribute("href", "https://github.com/example/githubprint-web");
         await expect(page.locator(".document-project").first()).toContainText(
-          locale === "ko" ? "주 언어 TypeScript · 스타 42 · 포크 2" : "Primary language TypeScript · Stars 42 · Forks 2",
+          locale === "ko"
+            ? "커밋 412회 · 릴리스 9회 · 최신 v1.4.0 (2026.02) · 스타 42 · 포크 2 · MIT 라이선스"
+            : "412 commits · 9 releases, latest v1.4.0 (Feb 2026) · 42 stars · 2 forks · MIT license",
         );
+        await expect(page.locator(".repository-languages")).toHaveCount(template === "brief" ? 0 : 3);
+        await expect(page.locator(".repository-overview")).toHaveCount(template === "insight" ? 1 : 0);
       } else {
         const company = page.locator(".resume-company");
         await expect(company.getByRole("heading", { level: 3 })).toHaveText(

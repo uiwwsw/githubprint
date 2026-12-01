@@ -1,4 +1,47 @@
-import type { GitHubSourceData } from "@/lib/github";
+import type { GitHubSourceData, RepositoryDocumentEntry } from "@/lib/github";
+
+export const mockRepositoryDocumentDetails: Record<
+  string,
+  Pick<
+    RepositoryDocumentEntry,
+    "languages" | "createdAt" | "commitCount" | "releaseCount" | "latestRelease" | "license"
+  >
+> = {
+  "githubprint-web": {
+    languages: [
+      { name: "TypeScript", share: 0.82 },
+      { name: "CSS", share: 0.11 },
+      { name: "MDX", share: 0.07 },
+    ],
+    createdAt: "2025-10-02T09:00:00.000Z",
+    commitCount: 412,
+    releaseCount: 9,
+    latestRelease: { tag: "v1.4.0", publishedAt: "2026-02-20T09:00:00.000Z" },
+    license: "MIT",
+  },
+  "proto-kit": {
+    languages: [
+      { name: "TypeScript", share: 0.64 },
+      { name: "CSS", share: 0.36 },
+    ],
+    createdAt: "2025-03-11T09:00:00.000Z",
+    commitCount: 138,
+    releaseCount: 0,
+    latestRelease: null,
+    license: "MIT",
+  },
+  "doc-polish": {
+    languages: [
+      { name: "MDX", share: 0.58 },
+      { name: "TypeScript", share: 0.42 },
+    ],
+    createdAt: "2024-11-05T09:00:00.000Z",
+    commitCount: 76,
+    releaseCount: 2,
+    latestRelease: { tag: "v0.2.0", publishedAt: "2025-12-01T09:00:00.000Z" },
+    license: null,
+  },
+};
 
 export const mockGitHubProfile: GitHubSourceData = {
   account: {

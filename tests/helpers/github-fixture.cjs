@@ -57,7 +57,84 @@ async function mockFetch(input, init = {}) {
   const json = (body, status = 200) => Response.json(body, { status });
   const file = (text) =>
     json({ content: Buffer.from(text).toString("base64"), encoding: "base64" });
-  if (route === "/graphql")
+  if (route === "/graphql") {
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
+    const queryName = body?.query?.includes("GitHubPrintRepositoryDocument") ? "document" : "pinned";
+    if (queryName === "document")
+      return json({
+        data: {
+          user: {
+            pinnedItems: {
+              nodes: [
+                {
+                  name: "unselected-vault",
+                  isPrivate: true,
+                  description: "UNSELECTED_SENTINEL",
+                  homepageUrl: "",
+                  isFork: false,
+                  isArchived: false,
+                  owner: { login: username },
+                  stargazerCount: 0,
+                  forkCount: 0,
+                  createdAt: unrelatedRepo.created_at,
+                  pushedAt: unrelatedRepo.pushed_at,
+                  primaryLanguage: null,
+                  languages: null,
+                  repositoryTopics: { nodes: [] },
+                  licenseInfo: null,
+                  releases: null,
+                  latestRelease: null,
+                  defaultBranchRef: null,
+                },
+                {
+                  name: "public-project",
+                  isPrivate: false,
+                  description: publicRepo.description,
+                  homepageUrl: "",
+                  isFork: false,
+                  isArchived: false,
+                  owner: { login: username },
+                  stargazerCount: 20,
+                  forkCount: 0,
+                  createdAt: publicRepo.created_at,
+                  pushedAt: publicRepo.pushed_at,
+                  primaryLanguage: { name: "TypeScript" },
+                  languages: { totalSize: 100, edges: [{ size: 75, node: { name: "TypeScript" } }, { size: 25, node: { name: "CSS" } }] },
+                  repositoryTopics: { nodes: [{ topic: { name: "typescript" } }] },
+                  licenseInfo: { spdxId: "MIT" },
+                  releases: { totalCount: 3 },
+                  latestRelease: { tagName: "v1.2.0", publishedAt: "2026-08-01T00:00:00Z" },
+                  defaultBranchRef: { target: { history: { totalCount: 57 } } },
+                },
+              ],
+            },
+            repositories: {
+              nodes: [
+                {
+                  name: "public-project",
+                  isPrivate: false,
+                  description: publicRepo.description,
+                  homepageUrl: "",
+                  isFork: false,
+                  isArchived: false,
+                  owner: { login: username },
+                  stargazerCount: 20,
+                  forkCount: 0,
+                  createdAt: publicRepo.created_at,
+                  pushedAt: publicRepo.pushed_at,
+                  primaryLanguage: { name: "TypeScript" },
+                  languages: { totalSize: 100, edges: [{ size: 75, node: { name: "TypeScript" } }, { size: 25, node: { name: "CSS" } }] },
+                  repositoryTopics: { nodes: [{ topic: { name: "typescript" } }] },
+                  licenseInfo: { spdxId: "MIT" },
+                  releases: { totalCount: 3 },
+                  latestRelease: { tagName: "v1.2.0", publishedAt: "2026-08-01T00:00:00Z" },
+                  defaultBranchRef: { target: { history: { totalCount: 57 } } },
+                },
+              ],
+            },
+          },
+        },
+      });
     return json({
       data: {
         user: {
@@ -78,6 +155,7 @@ async function mockFetch(input, init = {}) {
         },
       },
     });
+  }
   if (route === `/users/${username}`)
     return json({
       avatar_url: "https://avatars.githubusercontent.com/u/1",

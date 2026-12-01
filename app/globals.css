@@ -568,6 +568,32 @@ select {
 .document-page[data-template="profile"] .document-identity h1 { font-size: 52px; }
 .repository-entries .document-project h3 a { color: var(--document-accent); text-decoration: underline; text-underline-offset: 3px; }
 .document-page[data-template="insight"] .repository-entries .document-project { margin-block: 10px; padding: 14px 16px; border: 0; border-inline-start: 2px solid var(--document-accent); background: var(--document-tint); }
+/* Repository cards print GitHub facts as one typographic column; the language bar is a single-ink scale. */
+.repository-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.repository-card-head h3 { flex: 0 1 auto; }
+.document-page .repository-card h3 { font-size: 19px; }
+.document-page .repository-flag { border: 1px solid #cfd8d2; padding: 0 6px; font-size: 10px; line-height: 1.7; color: #5d6962; }
+.document-page .repository-period { margin-inline-start: auto; font-size: 11px; color: #7a857d; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.document-page .repository-description { margin-top: 6px; max-width: 68ch; font-size: 14px; line-height: 1.65; color: #46534a; }
+.repository-language-bar { display: flex; gap: 2px; height: 5px; margin-top: 14px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.repository-language-segment { min-width: 3px; background: color-mix(in srgb, var(--document-accent) 12%, white); }
+.repository-language-segment.is-rank-1 { background: var(--document-accent); }
+.repository-language-segment.is-rank-2 { background: color-mix(in srgb, var(--document-accent) 58%, white); }
+.repository-language-segment.is-rank-3 { background: color-mix(in srgb, var(--document-accent) 34%, white); }
+.repository-language-segment.is-rank-4 { background: color-mix(in srgb, var(--document-accent) 20%, white); }
+.document-page .repository-languages { margin-top: 6px; font-size: 11px; font-weight: 550; color: #46534a; font-variant-numeric: tabular-nums; }
+.document-page .repository-facts { margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: #5d6962; font-variant-numeric: tabular-nums; }
+.document-page .repository-language-bar + .repository-languages + .repository-facts { margin-top: 4px; }
+.document-page .repository-topics { margin-top: 6px; font-size: 11px; line-height: 1.6; color: #869089; white-space: pre-wrap; }
+.document-page .repository-link { margin-top: 8px; font-size: 11px; }
+.document-page .repository-link a { color: var(--document-accent); text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }
+.document-page[data-template="profile"] .document-section ~ .document-section .document-project:first-child { border: 0; border-bottom: 1px solid #dce3df; padding: 0 0 20px; background: transparent; }
+.document-page[data-template="profile"] .document-section ~ .document-section .document-project:first-child:last-child { border-bottom: 0; padding-bottom: 0; }
+.document-page[data-template="profile"] .document-section ~ .document-section .document-project:first-child h3 { font-size: 19px; }
+.document-page .document-facts.repository-overview { display: flex; flex-wrap: wrap; gap: 14px 0; margin-bottom: 4px; }
+.document-page .document-facts.repository-overview [data-document-fact] { padding-right: 18px; }
+.document-page .document-facts.repository-overview [data-document-fact] p:first-child { color: #7a857d; }
+.document-page .document-facts.repository-overview [data-document-fact] p:last-child { margin-top: 5px; font-size: 14px; color: #111916; font-variant-numeric: tabular-nums; }
 .document-page[data-template="insight"] .document-identity { border-bottom-width: 3px; }
 .document-page[data-template="insight"] .document-avatar { border-radius: 10px; }
 .document-page[data-template="insight"] .document-facts { padding: 16px 0; border-bottom: 1px solid #dce3df; }
@@ -618,6 +644,8 @@ select {
   .document-page[data-template="insight"] .evidence-review-items { grid-template-columns: 1fr; }
   .document-page .document-facts { grid-template-columns: 1fr; }
   .document-page .document-facts [data-document-fact] + [data-document-fact] { border: 0; padding-left: 0; }
+  .document-page .document-facts.repository-overview { gap: 12px 22px; }
+  .document-page .repository-period { margin-inline-start: 0; flex-basis: 100%; }
   .document-page[data-template="resume"] .resume-entry > div:first-child { flex-direction: column; gap: 8px; }
 }
 @media print {
@@ -657,6 +685,16 @@ select {
   .document-page[data-template="insight"] .evidence-review-items > div { padding: 8pt; }
   .document-page .document-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .document-page[data-template="resume"] .resume-entry > div:first-child { flex-direction: row; gap: 12pt; }
+  .document-page .repository-card h3 { font-size: 13pt; }
+  .document-page .repository-period, .document-page .repository-languages, .document-page .repository-topics, .document-page .repository-link { font-size: 8pt; }
+  .document-page .repository-facts { margin-top: 6pt; font-size: 8.5pt; }
+  .document-page .repository-description { margin-top: 3pt; font-size: 10pt; line-height: 1.5; }
+  .repository-language-bar { height: 3pt; margin-top: 8pt; }
+  .document-page .repository-languages, .document-page .repository-topics { margin-top: 3pt; }
+  .document-page .repository-link { margin-top: 4pt; }
+  .document-page[data-template="profile"] .document-section ~ .document-section .document-project:first-child { padding: 0 0 10pt; }
+  .document-page .document-facts.repository-overview { gap: 8pt 0; }
+  .document-page .document-facts.repository-overview [data-document-fact] p:last-child { margin-top: 3pt; font-size: 10pt; }
 }
 
 .document-page .identity-summary-label { margin-top: 22px; font-size: 10px; font-weight: 600; color: var(--document-accent); letter-spacing: .04em; }
