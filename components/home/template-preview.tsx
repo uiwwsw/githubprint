@@ -49,15 +49,78 @@ export function TemplatePreview({
     </div>
   );
 
+  const projectC = (
+    <div className="gp-mini-project">
+      <strong>doc-polish</strong>
+      <span className="gp-mini-text">
+        {t("제품 문서용 Markdown 도구", "Markdown tooling for docs")}
+      </span>
+    </div>
+  );
+  const projectD = (
+    <div className="gp-mini-project">
+      <strong>field-notes</strong>
+      <span className="gp-mini-text">{t("작업 기록 정리 도구", "A tool for work notes")}</span>
+    </div>
+  );
+
   return (
     <div aria-hidden="true" className={`gp-mini gp-mini-${template}`}>
       {identity}
-      {template !== "resume" ? (
+      {template === "brief" ? (
         <>
-          <p className="gp-mini-label">{t("저장소 목록", "Repositories")}</p>
-          <div className={`gp-mini-repos gp-mini-repos-${template}`}>
+          <p className="gp-mini-label">{t("고정한 저장소", "Pinned repositories")}</p>
+          <div className="gp-mini-index">
+            {[projectA, projectB, projectC, projectD].map((project, index) => (
+              <div className="gp-mini-index-item" key={index}>
+                <span className="gp-mini-picture" />
+                {project}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : template === "profile" ? (
+        <>
+          <p className="gp-mini-label">{t("고정한 저장소", "Pinned repositories")}</p>
+          <div className="gp-mini-lead">
+            <span className="gp-mini-picture" />
             {projectA}
+          </div>
+          <div className="gp-mini-case">
+            <span className="gp-mini-picture" />
             {projectB}
+          </div>
+        </>
+      ) : template === "insight" ? (
+        <>
+          <p className="gp-mini-label">{t("작업 기간", "Working periods")}</p>
+          <div className="gp-mini-timeline">
+            {[
+              ["githubprint-web", 38, 60],
+              ["proto-kit", 20, 44],
+              ["doc-polish", 4, 70],
+            ].map(([name, left, width]) => (
+              <div key={name}>
+                <span>{name}</span>
+                <i>
+                  <b style={{ left: `${left}%`, width: `${width}%` }} />
+                </i>
+              </div>
+            ))}
+          </div>
+          <p className="gp-mini-label">{t("저장소별 기록", "Records by repository")}</p>
+          <div className="gp-mini-ledger">
+            {[
+              ["githubprint-web", "412", "9"],
+              ["proto-kit", "138", "–"],
+              ["doc-polish", "76", "2"],
+            ].map((row) => (
+              <div key={row[0]}>
+                {row.map((cell) => (
+                  <span key={cell}>{cell}</span>
+                ))}
+              </div>
+            ))}
           </div>
         </>
       ) : (

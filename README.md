@@ -30,13 +30,13 @@
 
 GitHubPrint makes two documents from your signed-in GitHub account.
 
-- **Repository list** starts with every public repository pinned on the profile (up to six), then adds up to four recently pushed public repositories and, if you choose, up to three private repositories. Each entry shows what GitHub records: description, language breakdown, working period, default-branch commit count, releases, license, topics, and the linked site. Brief prints one compact line per repository, Profile prints the full entry, and Insight adds totals for the listed repositories.
+- **Repository list** starts with every public repository pinned on the profile (up to six), then adds up to four recently pushed public repositories and, if you choose, up to three private repositories. Each public entry combines what GitHub records (language breakdown, working period, commits, releases, license, topics) with the introduction and feature list from its README, its published npm package, and a picture: the first image in the README, or a capture of the linked site. **Brief** is a one-page index with thumbnails, **Profile** presents each repository as a short case study led by its picture, and **Insight** adds totals, a timeline of working periods, and a table of records.
 - **Resume only** formats the resume you wrote in the root `resume.yaml` of your `resume` repository. See the [setup guide](./docs/resume-template.md).
 - Both modes support Korean and English and export A4 PDF, editable Word, or offline HTML.
 
 ### Scope
 
-Repository lists use public GitHub profile and repository metadata. GitHubPrint reads selected private repository metadata only after you enable private access and pick repositories. An authored resume can also be stored in a private `resume` repository. See [private data choices](./docs/private-data.md).
+Repository lists use public GitHub profile and repository data, including each listed repository's README and root `package.json`. For a listed repository the npm registry is asked about the package it publishes, and the site it links to is opened once to take a picture. GitHubPrint reads selected private repository metadata only after you enable private access and pick repositories; private repositories are never pictured and their files are not read. An authored resume can also be stored in a private `resume` repository. See [private data choices](./docs/private-data.md).
 
 Current product limits:
 
@@ -63,7 +63,7 @@ Current product limits:
 
 GitHubPrint에서 본인 GitHub 계정으로 문서 두 종류를 만들 수 있습니다.
 
-- **저장소 목록**은 프로필에 고정한 공개 저장소(최대 6개)를 모두 먼저 싣고, 최근 푸시한 공개 저장소를 최대 4개, 직접 고른 비공개 저장소를 최대 3개 더합니다. 항목마다 GitHub에 기록된 설명, 언어 구성, 작업 기간, 기본 브랜치 커밋 수, 릴리스, 라이선스, 토픽, 연결된 사이트를 보여 줍니다. Brief는 저장소마다 한 줄로 간추리고, Profile은 전체 항목을 싣고, Insight는 실린 저장소의 합계를 함께 보여 줍니다.
+- **저장소 목록**은 프로필에 고정한 공개 저장소(최대 6개)를 모두 먼저 싣고, 최근 푸시한 공개 저장소를 최대 4개, 직접 고른 비공개 저장소를 최대 3개 더합니다. 공개 저장소는 GitHub에 기록된 내용(언어 구성, 작업 기간, 커밋, 릴리스, 라이선스, 토픽)에 README의 소개와 기능 목록, 배포한 npm 패키지, 그림을 더해 보여 줍니다. 그림은 README의 첫 이미지를 쓰고, 없으면 연결된 사이트를 찍습니다. **Brief**는 썸네일이 붙은 한 장짜리 색인, **Profile**은 그림을 앞세운 저장소별 소개, **Insight**는 합계와 작업 기간 차트, 기록 표를 담습니다.
 - **이력서 전용**은 `resume` 저장소 루트에 직접 작성한 `resume.yaml`을 문서로 만듭니다. [이력서 작성 방법](./docs/resume-template.md)을 참고하세요.
 - 두 모드 모두 한국어와 영어를 지원하며, PDF, Word, HTML로 저장할 수 있습니다.
 

@@ -62,6 +62,7 @@ const fixture = require("./helpers/github-fixture.cjs");
 globalThis.fetch = fixture.mockFetch;
 const {
   getGitHubSource,
+  getRepositoryDocument,
   getRepositoryDocumentEntries,
   getResumeRepoLookup,
   listPrivateRepositoryChoices,
@@ -217,9 +218,10 @@ test("a broad token does not trigger private reads in public mode", async () => 
 test("repository documents expose only public and explicitly selected metadata", async () => {
   const publicEntries = await getRepositoryDocumentEntries(fixture.username, auth, []);
   assert.deepEqual(publicEntries.map((repo) => repo.name), ["public-project"]);
-  assert.deepEqual(fixture.calls.map((call) => call.path), ["/graphql"]);
+  assert.deepEqual(fixture.calls.map((call) => call.path), ["/graphql", "/graphql"]);
   assert.equal(publicEntries[0].pinned, true);
   assert.equal(publicEntries[0].commitCount, 57);
+  assert.equal(publicEntries[0].recentCommitCount, 21);
   assert.equal(publicEntries[0].releaseCount, 3);
   assert.equal(publicEntries[0].license, "MIT");
   assert.equal(publicEntries[0].latestRelease.tag, "v1.2.0");
@@ -227,7 +229,25 @@ test("repository documents expose only public and explicitly selected metadata",
     { name: "TypeScript", share: 0.75 },
     { name: "CSS", share: 0.25 },
   ]);
+  assert.equal(publicEntries[0].readme.intro, "A TypeScript project with installation instructions and a documented test setup.");
+  assert.deepEqual(publicEntries[0].readme.highlights, ["Typed client for the public API", "Works without configuration"]);
+  assert.equal(publicEntries[0].previewImageUrl, "https://raw.githubusercontent.com/privacy-fixture/public-project/main/docs/shot.png");
+  assert.equal(publicEntries[0].npm, null);
   assert.ok(!JSON.stringify(publicEntries).includes("SENTINEL"));
+  const secondGraphQL = fixture.calls[1];
+  assert.ok(secondGraphQL.body && !secondGraphQL.body.includes("unselected-vault"));
+  assert.ok(secondGraphQL.body && !secondGraphQL.body.includes("private-atlas"));
+
+  const document = await getRepositoryDocument(fixture.username, auth, []);
+  assert.deepEqual(document.profile, {
+    bio: "Public engineer bio",
+    company: null,
+    location: "Seoul",
+    websiteUrl: "",
+    followers: 10,
+    publicRepoCount: 1,
+    createdAt: "2025-01-01T00:00:00Z",
+  });
 
   fixture.reset();
   const entries = await getRepositoryDocumentEntries(fixture.username, auth, ["private-atlas"]);
@@ -242,6 +262,10 @@ test("repository documents expose only public and explicitly selected metadata",
     fixture.calls.filter((call) => call.path.startsWith("/repos/")).map((call) => call.path),
     [`/repos/${fixture.username}/private-atlas`],
   );
+  const privateGraphQLCalls = fixture.calls.filter((call) => call.path === "/graphql");
+  assert.equal(privateGraphQLCalls.length, 2);
+  assert.ok(privateGraphQLCalls.every((call) => call.body && !call.body.includes("unselected-vault")));
+  assert.ok(privateGraphQLCalls.every((call) => call.body && !call.body.includes("private-atlas")));
   assert.ok(fixture.calls.every((call) => call.cache === "no-store"));
 });
 
@@ -258,6 +282,7 @@ test("repository documents fall back to the REST list when GraphQL fails", async
   assert.deepEqual(entries.map((repo) => repo.name), ["public-project"]);
   assert.equal(entries[0].pinned, false);
   assert.deepEqual(entries[0].languages, []);
+  assert.deepEqual(entries[0].readme, { intro: null, highlights: [], imageUrl: null });
   globalThis.fetch = fixture.mockFetch;
 });
 

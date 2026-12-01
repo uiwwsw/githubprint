@@ -383,21 +383,21 @@ const dictionaries: Record<Locale, Dictionary> = {
     templateMeta: {
       brief: {
         label: "Brief",
-        shortLabel: "간결한 목록",
-        description: "저장소마다 설명과 핵심 기록 한 줄로 간추립니다.",
-        emphasis: "이름, 설명, 언어와 커밋·릴리스 수를 줄마다 배치합니다.",
+        shortLabel: "한 장 색인",
+        description: "저장소를 썸네일과 한 줄 기록으로 두 단에 나란히 싣습니다.",
+        emphasis: "한 장에 전체 저장소를 훑어볼 수 있습니다.",
       },
       profile: {
         label: "Profile",
-        shortLabel: "첫 항목 강조",
-        description: "첫 저장소를 파란색 카드로 강조하고 언어 구성과 기록을 모두 싣습니다.",
-        emphasis: "언어 비중 막대, 작업 기간, 커밋, 릴리스, 토픽을 저장소마다 보여줍니다.",
+        shortLabel: "화면과 소개",
+        description: "저장소마다 화면 그림, README 소개와 기능, 기록을 함께 싣습니다.",
+        emphasis: "첫 저장소는 화면을 크게 보여줍니다.",
       },
       insight: {
         label: "Insight",
-        shortLabel: "합계와 카드",
-        description: "실린 저장소의 합계를 먼저 보여주고 저장소별 카드를 잇습니다.",
-        emphasis: "커밋·릴리스 합계와 주 언어, 기간을 맨 위에 모읍니다.",
+        shortLabel: "기간과 기록",
+        description: "합계, 작업 기간 차트, 저장소별 기록 표를 싣습니다.",
+        emphasis: "언제 무엇을 얼마나 작업했는지 숫자로 보여줍니다.",
       },
       resume: {
         label: "Resume",
@@ -646,21 +646,21 @@ const dictionaries: Record<Locale, Dictionary> = {
     templateMeta: {
       brief: {
         label: "Brief",
-        shortLabel: "Compact list",
-        description: "Each repository in a description and one line of key records.",
-        emphasis: "Name, description, language, and commit and release counts sit in simple rows.",
+        shortLabel: "One-page index",
+        description: "Repositories side by side in two columns, each with a thumbnail and one line of records.",
+        emphasis: "Every repository fits on a single page.",
       },
       profile: {
         label: "Profile",
-        shortLabel: "Featured first",
-        description: "A blue card highlights the first repository, with the full record for each one.",
-        emphasis: "Language bar, working period, commits, releases, and topics for every repository.",
+        shortLabel: "Pictures and introductions",
+        description: "Each repository with its picture, README introduction and features, and records.",
+        emphasis: "The first repository gets a large picture.",
       },
       insight: {
         label: "Insight",
-        shortLabel: "Totals and cards",
-        description: "Totals for the listed repositories, followed by a card for each one.",
-        emphasis: "Commit and release totals, primary languages, and the period sit at the top.",
+        shortLabel: "Periods and records",
+        description: "Totals, a chart of working periods, and a table of records by repository.",
+        emphasis: "Shows when each repository was worked on, and how much, in numbers.",
       },
       resume: {
         label: "Resume",

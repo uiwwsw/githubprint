@@ -59,52 +59,32 @@ async function mockFetch(input, init = {}) {
     json({ content: Buffer.from(text).toString("base64"), encoding: "base64" });
   if (route === "/graphql") {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
-    const queryName = body?.query?.includes("GitHubPrintRepositoryDocument") ? "document" : "pinned";
-    if (queryName === "document")
+    if (body?.query?.includes("GitHubPrintRepositorySelection")) {
       return json({
         data: {
           user: {
+            bio: "Public engineer bio",
+            company: null,
+            location: "Seoul",
+            websiteUrl: "",
+            createdAt: publicRepo.created_at,
+            followers: { totalCount: 10 },
+            publicRepositories: { totalCount: 1 },
             pinnedItems: {
               nodes: [
                 {
                   name: "unselected-vault",
                   isPrivate: true,
-                  description: "UNSELECTED_SENTINEL",
-                  homepageUrl: "",
                   isFork: false,
                   isArchived: false,
                   owner: { login: username },
-                  stargazerCount: 0,
-                  forkCount: 0,
-                  createdAt: unrelatedRepo.created_at,
-                  pushedAt: unrelatedRepo.pushed_at,
-                  primaryLanguage: null,
-                  languages: null,
-                  repositoryTopics: { nodes: [] },
-                  licenseInfo: null,
-                  releases: null,
-                  latestRelease: null,
-                  defaultBranchRef: null,
                 },
                 {
                   name: "public-project",
                   isPrivate: false,
-                  description: publicRepo.description,
-                  homepageUrl: "",
                   isFork: false,
                   isArchived: false,
                   owner: { login: username },
-                  stargazerCount: 20,
-                  forkCount: 0,
-                  createdAt: publicRepo.created_at,
-                  pushedAt: publicRepo.pushed_at,
-                  primaryLanguage: { name: "TypeScript" },
-                  languages: { totalSize: 100, edges: [{ size: 75, node: { name: "TypeScript" } }, { size: 25, node: { name: "CSS" } }] },
-                  repositoryTopics: { nodes: [{ topic: { name: "typescript" } }] },
-                  licenseInfo: { spdxId: "MIT" },
-                  releases: { totalCount: 3 },
-                  latestRelease: { tagName: "v1.2.0", publishedAt: "2026-08-01T00:00:00Z" },
-                  defaultBranchRef: { target: { history: { totalCount: 57 } } },
                 },
               ],
             },
@@ -113,28 +93,71 @@ async function mockFetch(input, init = {}) {
                 {
                   name: "public-project",
                   isPrivate: false,
-                  description: publicRepo.description,
-                  homepageUrl: "",
                   isFork: false,
                   isArchived: false,
                   owner: { login: username },
-                  stargazerCount: 20,
-                  forkCount: 0,
-                  createdAt: publicRepo.created_at,
-                  pushedAt: publicRepo.pushed_at,
-                  primaryLanguage: { name: "TypeScript" },
-                  languages: { totalSize: 100, edges: [{ size: 75, node: { name: "TypeScript" } }, { size: 25, node: { name: "CSS" } }] },
-                  repositoryTopics: { nodes: [{ topic: { name: "typescript" } }] },
-                  licenseInfo: { spdxId: "MIT" },
-                  releases: { totalCount: 3 },
-                  latestRelease: { tagName: "v1.2.0", publishedAt: "2026-08-01T00:00:00Z" },
-                  defaultBranchRef: { target: { history: { totalCount: 57 } } },
                 },
               ],
             },
           },
         },
       });
+    }
+    if (body?.query?.includes("GitHubPrintRepositoryDetail")) {
+      const variables = body.variables || {};
+      const data = {};
+      for (const key in variables) {
+        if (/^n\d+$/.test(key)) {
+          const repoName = variables[key];
+          if (repoName === "unselected-vault" || repoName === "private-atlas") {
+            throw new Error("Detail read of a private repository");
+          }
+          const index = key.substring(1);
+          if (repoName === "public-project") {
+            data[`r${index}`] = {
+              name: "public-project",
+              url: publicRepo.html_url,
+              description: publicRepo.description,
+              homepageUrl: "",
+              isPrivate: false,
+              stargazerCount: 20,
+              forkCount: 0,
+              createdAt: publicRepo.created_at,
+              pushedAt: publicRepo.pushed_at,
+              openGraphImageUrl: "https://opengraph.githubassets.com/x/privacy-fixture/public-project",
+              usesCustomOpenGraphImage: false,
+              primaryLanguage: { name: "TypeScript" },
+              languages: {
+                totalSize: 100,
+                edges: [
+                  { size: 75, node: { name: "TypeScript" } },
+                  { size: 25, node: { name: "CSS" } },
+                ],
+              },
+              repositoryTopics: { nodes: [{ topic: { name: "typescript" } }] },
+              licenseInfo: { spdxId: "MIT" },
+              releases: { totalCount: 3 },
+              latestRelease: { tagName: "v1.2.0", publishedAt: "2026-08-01T00:00:00Z" },
+              defaultBranchRef: {
+                name: "main",
+                target: {
+                  history: { totalCount: 57 },
+                  recentHistory: { totalCount: 21 },
+                },
+              },
+              readmeUpper: {
+                text: "# Public project\n\n![shot](./docs/shot.png)\n\nA TypeScript project with installation instructions and a documented test setup.\n\n- Typed client for the public API\n- Works without configuration\n",
+              },
+              readmeLower: null,
+              packageManifest: null,
+            };
+          } else {
+            data[`r${index}`] = null;
+          }
+        }
+      }
+      return json({ data });
+    }
     return json({
       data: {
         user: {

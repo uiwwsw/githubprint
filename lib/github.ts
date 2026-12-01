@@ -3,9 +3,15 @@ import "server-only";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { unstable_cache } from "next/cache";
-import { mockGitHubProfile, mockRepositoryDocumentDetails } from "@/fixtures/mock-profile";
+import {
+  mockGitHubProfile,
+  mockRepositoryDocumentDetails,
+  mockRepositoryDocumentProfile,
+} from "@/fixtures/mock-profile";
 import { PRODUCT_NAME, PRODUCT_SLUG, LEGACY_PRODUCT_SLUG } from "@/lib/brand";
 import { readEnv } from "@/lib/env";
+import { fetchNpmPackageFacts, type NpmPackageFacts } from "@/lib/npm-package";
+import { digestReadme, type ReadmeDigest } from "@/lib/readme-digest";
 import {
   DocumentConfigurationError,
   hasPrivateRepoPermission,
@@ -156,8 +162,29 @@ export type RepositoryDocumentEntry = {
   pushedAt: string | null;
   commitCount: number | null;
   releaseCount: number | null;
+  /** Commits on the default branch during the last twelve months. */
+  recentCommitCount: number | null;
   latestRelease: { tag: string; publishedAt: string | null } | null;
   license: string | null;
+  readme: ReadmeDigest;
+  /** README picture, else a social preview the owner uploaded. */
+  previewImageUrl: string | null;
+  npm: NpmPackageFacts | null;
+};
+
+export type RepositoryDocumentProfile = {
+  bio: string | null;
+  company: string | null;
+  location: string | null;
+  websiteUrl: string;
+  followers: number | null;
+  publicRepoCount: number | null;
+  createdAt: string | null;
+};
+
+export type RepositoryDocument = {
+  profile: RepositoryDocumentProfile | null;
+  repositories: RepositoryDocumentEntry[];
 };
 
 const PINNED_DOCUMENT_REPO_LIMIT = 6;
@@ -320,26 +347,77 @@ const GRAPHQL_PINNED_QUERY = `
   }
 `;
 
-const GRAPHQL_REPOSITORY_DOCUMENT_QUERY = `
-  query GitHubPrintRepositoryDocument($login: String!) {
+const GRAPHQL_REPOSITORY_SELECTION_QUERY = `
+  query GitHubPrintRepositorySelection($login: String!) {
     user(login: $login) {
-      pinnedItems(first: 6, types: REPOSITORY) { nodes { ...RepositoryDocumentFields } }
-      repositories(first: 20, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: {field: PUSHED_AT, direction: DESC}) { nodes { ...RepositoryDocumentFields } }
+      bio company location websiteUrl createdAt
+      followers { totalCount }
+      publicRepositories: repositories(privacy: PUBLIC, ownerAffiliations: OWNER) { totalCount }
+      pinnedItems(first: 6, types: REPOSITORY) { nodes { ...RepositorySelectionFields } }
+      repositories(first: 12, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: {field: PUSHED_AT, direction: DESC}) { nodes { ...RepositorySelectionFields } }
     }
   }
+  fragment RepositorySelectionFields on Repository {
+    name isPrivate isFork isArchived owner { login }
+  }
+`;
+
+const GRAPHQL_REPOSITORY_DETAIL_FIELDS = `
   fragment RepositoryDocumentFields on Repository {
-    name url description homepageUrl isPrivate isFork isArchived
-    owner { login }
+    name url description homepageUrl isPrivate
     stargazerCount forkCount createdAt pushedAt
+    openGraphImageUrl usesCustomOpenGraphImage
     primaryLanguage { name }
     languages(first: 6, orderBy: {field: SIZE, direction: DESC}) { totalSize edges { size node { name } } }
     repositoryTopics(first: 6) { nodes { topic { name } } }
     licenseInfo { spdxId }
     releases { totalCount }
     latestRelease { tagName publishedAt }
-    defaultBranchRef { target { ... on Commit { history { totalCount } } } }
+    defaultBranchRef { name target { ... on Commit { history { totalCount } recentHistory: history(since: $since) { totalCount } } } }
+    readmeUpper: object(expression: "HEAD:README.md") { ... on Blob { text } }
+    readmeLower: object(expression: "HEAD:readme.md") { ... on Blob { text } }
+    packageManifest: object(expression: "HEAD:package.json") { ... on Blob { text } }
   }
 `;
+
+/** Repository names travel as variables, so a name can never alter the query text. */
+function buildRepositoryDetailQuery(count: number) {
+  const variables = Array.from({ length: count }, (_, index) => `$n${index}: String!`).join(", ");
+  const fields = Array.from(
+    { length: count },
+    (_, index) => `r${index}: repository(owner: $owner, name: $n${index}) { ...RepositoryDocumentFields }`,
+  ).join("\n    ");
+  return `
+  query GitHubPrintRepositoryDetail($owner: String!, $since: GitTimestamp!, ${variables}) {
+    ${fields}
+  }
+  ${GRAPHQL_REPOSITORY_DETAIL_FIELDS}`;
+}
+
+type GitHubRepositorySelectionNode = {
+  name: string;
+  isPrivate: boolean;
+  isFork: boolean;
+  isArchived: boolean;
+  owner: { login: string };
+};
+
+type GitHubRepositorySelectionResponse = {
+  data?: {
+    user?: {
+      bio: string | null;
+      company: string | null;
+      location: string | null;
+      websiteUrl: string | null;
+      createdAt: string | null;
+      followers: { totalCount: number } | null;
+      publicRepositories: { totalCount: number } | null;
+      pinnedItems: { nodes: Array<GitHubRepositorySelectionNode | null> };
+      repositories: { nodes: Array<GitHubRepositorySelectionNode | null> };
+    } | null;
+  };
+  errors?: Array<{ message: string }>;
+};
 
 type GitHubRepositoryDocumentNode = {
   name: string;
@@ -347,13 +425,12 @@ type GitHubRepositoryDocumentNode = {
   description: string | null;
   homepageUrl: string | null;
   isPrivate: boolean;
-  isFork: boolean;
-  isArchived: boolean;
-  owner: { login: string };
   stargazerCount: number;
   forkCount: number;
   createdAt: string | null;
   pushedAt: string | null;
+  openGraphImageUrl: string | null;
+  usesCustomOpenGraphImage: boolean | null;
   primaryLanguage: { name: string } | null;
   languages: {
     totalSize: number;
@@ -366,19 +443,22 @@ type GitHubRepositoryDocumentNode = {
   releases: { totalCount: number } | null;
   latestRelease: { tagName: string; publishedAt: string | null } | null;
   defaultBranchRef: {
-    target: { history: { totalCount: number } | null } | null;
+    name: string;
+    target: {
+      history: { totalCount: number } | null;
+      recentHistory: { totalCount: number } | null;
+    } | null;
   } | null;
+  readmeUpper: { text?: string | null } | null;
+  readmeLower: { text?: string | null } | null;
+  packageManifest: { text?: string | null } | null;
 };
 
-type GitHubRepositoryDocumentResponse = {
-  data?: {
-    user?: {
-      pinnedItems: { nodes: Array<GitHubRepositoryDocumentNode | null> };
-      repositories: { nodes: Array<GitHubRepositoryDocumentNode | null> };
-    } | null;
-  };
+type GitHubRepositoryDetailResponse = {
+  data?: Record<string, GitHubRepositoryDocumentNode | null>;
   errors?: Array<{ message: string }>;
 };
+
 function isLocalDevelopment() {
   return process.env.NODE_ENV !== "production";
 }
@@ -663,43 +743,94 @@ async function fetchPinnedRepos(
     }));
 }
 
-async function fetchRepositoryDocumentGraph(
-  username: string,
+async function postRepositoryDocumentGraphQL<T extends { errors?: unknown[] }>(
   accessToken: string,
-): Promise<{ pinned: GitHubRepositoryDocumentNode[]; recent: GitHubRepositoryDocumentNode[] } | null> {
+  query: string,
+  variables: Record<string, string>,
+): Promise<T | null> {
   try {
     const response = await fetch(`${GITHUB_API_BASE}/graphql`, {
       method: "POST",
       cache: "no-store",
       headers: buildGitHubHeaders(
         "application/json",
-        {
-          "Content-Type": "application/json",
-        },
+        { "Content-Type": "application/json" },
         accessToken,
       ),
-      body: JSON.stringify({
-        query: GRAPHQL_REPOSITORY_DOCUMENT_QUERY,
-        variables: { login: username },
-      }),
+      body: JSON.stringify({ query, variables }),
     });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const json = (await response.json()) as GitHubRepositoryDocumentResponse;
-    if (json.errors?.length || !json.data?.user) {
-      return null;
-    }
-
-    const pinned = json.data.user.pinnedItems.nodes.filter((node): node is GitHubRepositoryDocumentNode => node !== null);
-    const recent = json.data.user.repositories.nodes.filter((node): node is GitHubRepositoryDocumentNode => node !== null);
-
-    return { pinned, recent };
+    if (!response.ok) return null;
+    const json = (await response.json()) as T;
+    return json.errors?.length ? null : json;
   } catch {
     return null;
   }
+}
+
+/**
+ * Two requests on purpose: the first only names the pinned and recent repositories,
+ * the second reads details for the public ones that were chosen. A private pin is
+ * therefore never asked for its README, manifest or history.
+ */
+async function fetchRepositoryDocumentGraph(username: string, accessToken: string) {
+  const selection = await postRepositoryDocumentGraphQL<GitHubRepositorySelectionResponse>(
+    accessToken,
+    GRAPHQL_REPOSITORY_SELECTION_QUERY,
+    { login: username },
+  );
+  const user = selection?.data?.user;
+  if (!user) return null;
+
+  const owned = (node: GitHubRepositorySelectionNode | null): node is GitHubRepositorySelectionNode =>
+    Boolean(
+      node &&
+        !node.isPrivate &&
+        node.owner.login.toLowerCase() === username.toLowerCase() &&
+        node.name.toLowerCase() !== "resume",
+    );
+  // A pinned fork or archive stays: pinning is the owner's explicit choice.
+  const pinnedNames = user.pinnedItems.nodes
+    .filter(owned)
+    .slice(0, PINNED_DOCUMENT_REPO_LIMIT)
+    .map((node) => node.name);
+  const pinnedSet = new Set(pinnedNames.map((name) => name.toLowerCase()));
+  const recentNames = user.repositories.nodes
+    .filter(owned)
+    .filter((node) => !node.isFork && !node.isArchived && !pinnedSet.has(node.name.toLowerCase()))
+    .slice(0, RECENT_DOCUMENT_REPO_LIMIT)
+    .map((node) => node.name);
+  const names = [...pinnedNames, ...recentNames];
+  const profile: RepositoryDocumentProfile = {
+    bio: user.bio?.trim() || null,
+    company: user.company?.trim() || null,
+    location: user.location?.trim() || null,
+    websiteUrl: sanitizeExternalUrl(user.websiteUrl ?? ""),
+    followers: user.followers?.totalCount ?? null,
+    publicRepoCount: user.publicRepositories?.totalCount ?? null,
+    createdAt: user.createdAt,
+  };
+  if (!names.length) return { profile, pinned: [], recent: [] };
+
+  const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  const detail = await postRepositoryDocumentGraphQL<GitHubRepositoryDetailResponse>(
+    accessToken,
+    buildRepositoryDetailQuery(names.length),
+    {
+      owner: username,
+      since,
+      ...Object.fromEntries(names.map((name, index) => [`n${index}`, name])),
+    },
+  );
+  if (!detail?.data) return null;
+  const nodes = names.map((_, index) => detail.data?.[`r${index}`] ?? null);
+  const visible = (node: GitHubRepositoryDocumentNode | null): node is GitHubRepositoryDocumentNode =>
+    Boolean(node && !node.isPrivate);
+
+  return {
+    profile,
+    pinned: nodes.slice(0, pinnedNames.length).filter(visible),
+    recent: nodes.slice(pinnedNames.length).filter(visible),
+  };
 }
 
 function decodeReadme(readme: GitHubReadmeResponse | null) {
@@ -1133,76 +1264,112 @@ async function fetchSelectedPrivateRepos(
   );
 }
 
+/** The address a public, owned repository links to; null for private or unlinked repositories. */
+export async function getPublicRepositoryHomepage(
+  username: string,
+  repoName: string,
+  accessToken: string,
+) {
+  const result = await postRepositoryDocumentGraphQL<{
+    data?: { repository?: { isPrivate: boolean; homepageUrl: string | null } | null };
+    errors?: unknown[];
+  }>(
+    accessToken,
+    `query GitHubPrintRepositoryHomepage($owner: String!, $name: String!) {
+      repository(owner: $owner, name: $name) { isPrivate homepageUrl }
+    }`,
+    { owner: username, name: repoName },
+  );
+  const repository = result?.data?.repository;
+  if (!repository || repository.isPrivate) return null;
+  return sanitizeExternalUrl(repository.homepageUrl ?? "") || null;
+}
+
+const EMPTY_README_DIGEST: ReadmeDigest = { intro: null, highlights: [], imageUrl: null };
+
+const MOCK_REPOSITORY_DOCUMENT_DEFAULTS = {
+  languages: [],
+  createdAt: null,
+  commitCount: null,
+  recentCommitCount: null,
+  releaseCount: null,
+  latestRelease: null,
+  license: null,
+  readme: EMPTY_README_DIGEST,
+  previewImageUrl: null,
+  npm: null,
+} satisfies Partial<RepositoryDocumentEntry>;
+
 export function buildMockRepositoryDocumentEntries(): RepositoryDocumentEntry[] {
   return mockGitHubProfile.representativeRepos
     .filter((repo) => repo.visibility === "public")
-    .map((repo) => {
-      const details = mockRepositoryDocumentDetails[repo.name] ?? {
-        languages: [],
-        createdAt: null,
-        commitCount: null,
-        releaseCount: null,
-        latestRelease: null,
-        license: null,
-      };
-      return {
-        name: repo.name,
-        description: repo.description,
-        repoUrl: repo.repoUrl,
-        visibility: repo.visibility,
-        language: repo.language,
-        stars: repo.stars,
-        forks: repo.forks,
-        pinned: repo.isPinned,
-        homepageUrl: repo.homepageUrl,
-        topics: repo.topics.slice(0, 6),
-        pushedAt: repo.pushedAt,
-        languages: details.languages,
-        createdAt: details.createdAt,
-        commitCount: details.commitCount,
-        releaseCount: details.releaseCount,
-        latestRelease: details.latestRelease,
-        license: details.license,
-      };
-    });
+    .map((repo) => ({
+      ...MOCK_REPOSITORY_DOCUMENT_DEFAULTS,
+      ...mockRepositoryDocumentDetails[repo.name],
+      name: repo.name,
+      description: repo.description,
+      repoUrl: repo.repoUrl,
+      visibility: repo.visibility,
+      language: repo.language,
+      stars: repo.stars,
+      forks: repo.forks,
+      pinned: repo.isPinned,
+      homepageUrl: repo.homepageUrl,
+      topics: repo.topics.slice(0, 6),
+      pushedAt: repo.pushedAt,
+    }));
 }
 
-function mapGraphNodeToEntry(node: GitHubRepositoryDocumentNode, pinned: boolean): RepositoryDocumentEntry {
-  const language = node.primaryLanguage?.name ?? null;
+function httpsImageUrl(value: string | null | undefined) {
+  const url = sanitizeExternalUrl(value ?? "");
+  return url.startsWith("https://") ? url : null;
+}
+
+async function mapGraphNodeToEntry(
+  node: GitHubRepositoryDocumentNode,
+  pinned: boolean,
+  owner: string,
+): Promise<RepositoryDocumentEntry> {
   const totalSize = node.languages?.totalSize ?? 0;
-  const languages = (node.languages?.edges ?? [])
-    .map(edge => ({
-      name: edge.node.name,
-      share: totalSize > 0 ? edge.size / totalSize : 0,
-    }))
-    .filter(lang => lang.share > 0);
-  const topics = (node.repositoryTopics?.nodes ?? []).map(n => n.topic.name).slice(0, 6);
-  const commitCount = node.defaultBranchRef?.target?.history?.totalCount ?? null;
-  const releaseCount = node.releases?.totalCount ?? null;
-  const latestRelease = node.latestRelease
-    ? { tag: node.latestRelease.tagName, publishedAt: node.latestRelease.publishedAt }
-    : null;
   const licenseId = node.licenseInfo?.spdxId ?? null;
-  const license = licenseId && licenseId !== "NOASSERTION" ? licenseId : null;
+  const readme = digestReadme(node.readmeUpper?.text ?? node.readmeLower?.text ?? null, {
+    owner,
+    repo: node.name,
+    branch: node.defaultBranchRef?.name ?? "HEAD",
+  });
+  const readmeImage = httpsImageUrl(readme.imageUrl);
 
   return {
     name: node.name,
     description: node.description,
     repoUrl: node.url,
     visibility: "public",
-    language,
+    language: node.primaryLanguage?.name ?? null,
     stars: node.stargazerCount,
     forks: node.forkCount,
     pinned,
     homepageUrl: sanitizeExternalUrl(node.homepageUrl ?? ""),
-    topics,
-    languages,
+    topics: (node.repositoryTopics?.nodes ?? []).map((item) => item.topic.name).slice(0, 6),
+    languages: (node.languages?.edges ?? [])
+      .map((edge) => ({
+        name: edge.node.name,
+        share: totalSize > 0 ? edge.size / totalSize : 0,
+      }))
+      .filter((language) => language.share > 0),
     createdAt: node.createdAt,
     pushedAt: node.pushedAt,
-    commitCount,
-    releaseCount,
-    latestRelease,
-    license,
+    commitCount: node.defaultBranchRef?.target?.history?.totalCount ?? null,
+    recentCommitCount: node.defaultBranchRef?.target?.recentHistory?.totalCount ?? null,
+    releaseCount: node.releases?.totalCount ?? null,
+    latestRelease: node.latestRelease
+      ? { tag: node.latestRelease.tagName, publishedAt: node.latestRelease.publishedAt }
+      : null,
+    license: licenseId && licenseId !== "NOASSERTION" ? licenseId : null,
+    readme: { ...readme, imageUrl: readmeImage },
+    // The author's own picture comes first; GitHub's generated card is not a picture of the work.
+    previewImageUrl:
+      readmeImage ?? (node.usesCustomOpenGraphImage ? httpsImageUrl(node.openGraphImageUrl) : null),
+    npm: await fetchNpmPackageFacts(node.packageManifest?.text, { owner, repo: node.name }),
   };
 }
 
@@ -1222,18 +1389,22 @@ function mapRestRepoToEntry(repo: GitHubRepoResponse, pinned: boolean): Reposito
     createdAt: repo.created_at ?? null,
     pushedAt: repo.pushed_at ?? null,
     commitCount: null,
+    recentCommitCount: null,
     releaseCount: null,
     latestRelease: null,
     license: null,
+    readme: EMPTY_README_DIGEST,
+    previewImageUrl: null,
+    npm: null,
   };
 }
 
 /** Repository documents use GitHub metadata and read only explicitly selected private entries. */
-export async function getRepositoryDocumentEntries(
+export async function getRepositoryDocument(
   username: string,
   authContext: GitHubSourceAuthContext,
   privateRepoNames: string[],
-): Promise<RepositoryDocumentEntry[]> {
+): Promise<RepositoryDocument> {
   if (!isSignedInViewerForUsername(username, authContext))
     throw new DocumentConfigurationError();
 
@@ -1242,62 +1413,53 @@ export async function getRepositoryDocumentEntries(
     process.env.NODE_ENV !== "production" &&
     readEnv("GITHUBPRINT_USE_FIXTURE", "GITFOLIO_USE_FIXTURE") === "1"
   ) {
-    return buildMockRepositoryDocumentEntries();
+    return { profile: mockRepositoryDocumentProfile, repositories: buildMockRepositoryDocumentEntries() };
   }
 
   const { accessToken } = authContext;
-  const [graphResult, privateRepos] = await Promise.all([
+  const [graph, privateRepos] = await Promise.all([
     fetchRepositoryDocumentGraph(username, accessToken),
     fetchSelectedPrivateRepos(username, privateRepoNames, authContext),
   ]);
+  const privateEntries = privateRepos.map((repo) => mapRestRepoToEntry(repo, false));
 
-  let pinnedEntries: RepositoryDocumentEntry[] = [];
-  let recentEntries: RepositoryDocumentEntry[] = [];
-
-  if (graphResult) {
-    const usernameLower = username.toLowerCase();
-    const pinnedFiltered = graphResult.pinned.filter(
-      node =>
-        !node.isPrivate &&
-        node.owner.login.toLowerCase() === usernameLower &&
-        node.name.toLowerCase() !== "resume"
-    );
-    pinnedEntries = pinnedFiltered
-      .slice(0, PINNED_DOCUMENT_REPO_LIMIT)
-      .map(node => mapGraphNodeToEntry(node, true));
-
-    const pinnedNames = new Set(pinnedEntries.map(e => e.name.toLowerCase()));
-    const recentFiltered = graphResult.recent.filter(
-      node =>
-        !node.isPrivate &&
-        !node.isFork &&
-        !node.isArchived &&
-        node.name.toLowerCase() !== "resume" &&
-        !pinnedNames.has(node.name.toLowerCase())
-    );
-    recentEntries = recentFiltered
-      .slice(0, RECENT_DOCUMENT_REPO_LIMIT)
-      .map(node => mapGraphNodeToEntry(node, false));
-  } else {
-    const publicRepos = await githubJsonPaginated<GitHubRepoResponse>(
-      getPublicRepoListPath(username),
-      { accessToken, disableCache: true }
-    );
-    const selectedPublicRepos = publicRepos
-      .filter(
-        repo =>
-          !repo.private &&
-          !repo.fork &&
-          !repo.archived &&
-          repo.name.toLowerCase() !== "resume"
-      )
-      .slice(0, PINNED_DOCUMENT_REPO_LIMIT);
-    pinnedEntries = selectedPublicRepos.map(repo => mapRestRepoToEntry(repo, false));
+  if (graph) {
+    const [pinned, recent] = await Promise.all([
+      Promise.all(graph.pinned.map((node) => mapGraphNodeToEntry(node, true, username))),
+      Promise.all(graph.recent.map((node) => mapGraphNodeToEntry(node, false, username))),
+    ]);
+    return { profile: graph.profile, repositories: [...pinned, ...recent, ...privateEntries] };
   }
 
-  const privateEntries = privateRepos.map(repo => mapRestRepoToEntry(repo, false));
+  // GraphQL unavailable: keep the document usable with the plain public list.
+  const publicRepos = await githubJsonPaginated<GitHubRepoResponse>(
+    getPublicRepoListPath(username),
+    { accessToken, disableCache: true },
+  );
+  return {
+    profile: null,
+    repositories: [
+      ...publicRepos
+        .filter(
+          (repo) =>
+            !repo.private &&
+            !repo.fork &&
+            !repo.archived &&
+            repo.name.toLowerCase() !== "resume",
+        )
+        .slice(0, PINNED_DOCUMENT_REPO_LIMIT)
+        .map((repo) => mapRestRepoToEntry(repo, false)),
+      ...privateEntries,
+    ],
+  };
+}
 
-  return [...pinnedEntries, ...recentEntries, ...privateEntries];
+export async function getRepositoryDocumentEntries(
+  username: string,
+  authContext: GitHubSourceAuthContext,
+  privateRepoNames: string[],
+): Promise<RepositoryDocumentEntry[]> {
+  return (await getRepositoryDocument(username, authContext, privateRepoNames)).repositories;
 }
 
 export async function getResumeRepoLookup(
