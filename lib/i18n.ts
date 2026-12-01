@@ -390,13 +390,13 @@ const dictionaries: Record<Locale, Dictionary> = {
       profile: {
         label: "Profile",
         shortLabel: "화면과 소개",
-        description: "저장소마다 화면 그림, README 소개와 기능, 기록을 함께 싣습니다.",
+        description: "고정한 저장소마다 화면 그림, README 소개와 기능, 월별 커밋을 싣습니다.",
         emphasis: "첫 저장소는 화면을 크게 보여줍니다.",
       },
       insight: {
         label: "Insight",
         shortLabel: "기간과 기록",
-        description: "합계, 작업 기간 차트, 저장소별 기록 표를 싣습니다.",
+        description: "합계, 월별 커밋 표, 작업 기간 차트, 저장소별 기록 표를 싣습니다.",
         emphasis: "언제 무엇을 얼마나 작업했는지 숫자로 보여줍니다.",
       },
       resume: {
@@ -653,13 +653,13 @@ const dictionaries: Record<Locale, Dictionary> = {
       profile: {
         label: "Profile",
         shortLabel: "Pictures and introductions",
-        description: "Each repository with its picture, README introduction and features, and records.",
+        description: "Each pinned repository with its picture, README introduction and features, and commits by month.",
         emphasis: "The first repository gets a large picture.",
       },
       insight: {
         label: "Insight",
         shortLabel: "Periods and records",
-        description: "Totals, a chart of working periods, and a table of records by repository.",
+        description: "Totals, commits by month, a chart of working periods, and a table of records.",
         emphasis: "Shows when each repository was worked on, and how much, in numbers.",
       },
       resume: {

@@ -57,6 +57,19 @@ async function mockFetch(input, init = {}) {
   const json = (body, status = 200) => Response.json(body, { status });
   const file = (text) =>
     json({ content: Buffer.from(text).toString("base64"), encoding: "base64" });
+  if (route === "/graphql" && String(init.body).includes("GitHubPrintExternalContributions"))
+    return json({
+      data: {
+        search: {
+          issueCount: 3,
+          nodes: [
+            { mergedAt: "2025-03-01T00:00:00Z", repository: { nameWithOwner: "other-org/shared-kit", url: "https://github.com/other-org/shared-kit", isPrivate: false } },
+            { mergedAt: "2025-05-01T00:00:00Z", repository: { nameWithOwner: "other-org/shared-kit", url: "https://github.com/other-org/shared-kit", isPrivate: false } },
+            { mergedAt: "2025-04-01T00:00:00Z", repository: { nameWithOwner: "other-org/CONTRIBUTION_SECRET_SENTINEL", url: "https://github.com/other-org/hidden", isPrivate: true } },
+          ],
+        },
+      },
+    });
   if (route === "/graphql") {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
     if (body?.query?.includes("GitHubPrintRepositorySelection")) {

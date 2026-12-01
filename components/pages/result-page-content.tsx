@@ -280,7 +280,7 @@ export async function ResultPageContent({
       );
     }
 
-    const { profile, repositories } = await getRepositoryDocument(
+    const { activityStart, contributions, profile, repositories } = await getRepositoryDocument(
       session.user.login,
       authContext,
       configuration.privateRepos,
@@ -317,6 +317,8 @@ export async function ResultPageContent({
             avatarUrl={session.user.avatarUrl}
             generatedAt={generatedAt}
             locale={locale}
+            activityStart={activityStart}
+            contributions={contributions}
             liveShots
             name={session.user.name || session.user.login}
             profile={profile}

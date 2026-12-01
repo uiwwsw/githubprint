@@ -218,7 +218,8 @@ test("a broad token does not trigger private reads in public mode", async () => 
 test("repository documents expose only public and explicitly selected metadata", async () => {
   const publicEntries = await getRepositoryDocumentEntries(fixture.username, auth, []);
   assert.deepEqual(publicEntries.map((repo) => repo.name), ["public-project"]);
-  assert.deepEqual(fixture.calls.map((call) => call.path), ["/graphql", "/graphql"]);
+  assert.deepEqual(fixture.calls.map((call) => call.path), ["/graphql", "/graphql", "/graphql"]);
+  assert.equal(publicEntries[0].monthlyCommits.length, 12);
   assert.equal(publicEntries[0].pinned, true);
   assert.equal(publicEntries[0].commitCount, 57);
   assert.equal(publicEntries[0].recentCommitCount, 21);
@@ -234,11 +235,17 @@ test("repository documents expose only public and explicitly selected metadata",
   assert.equal(publicEntries[0].previewImageUrl, "https://raw.githubusercontent.com/privacy-fixture/public-project/main/docs/shot.png");
   assert.equal(publicEntries[0].npm, null);
   assert.ok(!JSON.stringify(publicEntries).includes("SENTINEL"));
-  const secondGraphQL = fixture.calls[1];
+  const secondGraphQL = fixture.calls.find((call) => call.body?.includes("GitHubPrintRepositoryDetail"));
   assert.ok(secondGraphQL.body && !secondGraphQL.body.includes("unselected-vault"));
   assert.ok(secondGraphQL.body && !secondGraphQL.body.includes("private-atlas"));
 
   const document = await getRepositoryDocument(fixture.username, auth, []);
+  // Merged work elsewhere is searched with is:public, and a private result is dropped anyway.
+  assert.ok(fixture.calls.some((call) => call.body?.includes("is:public author:")));
+  assert.deepEqual(document.contributions.repositories.map((repo) => [repo.name, repo.mergedCount]), [
+    ["other-org/shared-kit", 2],
+  ]);
+  assert.ok(!JSON.stringify(document).includes("SENTINEL"));
   assert.deepEqual(document.profile, {
     bio: "Public engineer bio",
     company: null,
@@ -263,7 +270,7 @@ test("repository documents expose only public and explicitly selected metadata",
     [`/repos/${fixture.username}/private-atlas`],
   );
   const privateGraphQLCalls = fixture.calls.filter((call) => call.path === "/graphql");
-  assert.equal(privateGraphQLCalls.length, 2);
+  assert.equal(privateGraphQLCalls.length, 3);
   assert.ok(privateGraphQLCalls.every((call) => call.body && !call.body.includes("unselected-vault")));
   assert.ok(privateGraphQLCalls.every((call) => call.body && !call.body.includes("private-atlas")));
   assert.ok(fixture.calls.every((call) => call.cache === "no-store"));
