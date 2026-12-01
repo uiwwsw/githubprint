@@ -10,7 +10,7 @@ import {
   buildGitHubLogoutPath,
   getGitHubSession,
 } from "@/lib/auth";
-import { GitHubFetchError, getRepositoryDocumentEntries } from "@/lib/github";
+import { GitHubFetchError, getRepositoryDocument } from "@/lib/github";
 import { readEnv } from "@/lib/env";
 import { getDictionary, getLocalizedPathname } from "@/lib/i18n";
 import {
@@ -280,7 +280,7 @@ export async function ResultPageContent({
       );
     }
 
-    const repositories = await getRepositoryDocumentEntries(
+    const { profile, repositories } = await getRepositoryDocument(
       session.user.login,
       authContext,
       configuration.privateRepos,
@@ -317,7 +317,9 @@ export async function ResultPageContent({
             avatarUrl={session.user.avatarUrl}
             generatedAt={generatedAt}
             locale={locale}
+            liveShots
             name={session.user.name || session.user.login}
+            profile={profile}
             profileUrl={session.user.profileUrl}
             repositories={repositories}
             template={template}

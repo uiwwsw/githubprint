@@ -1,11 +1,13 @@
+import type { ReactNode } from "react";
 import { SectionBlock } from "@/components/result/common";
 import { DocumentMasthead, DocumentShell } from "@/components/result/document-shell";
+import { RepositoryFigure } from "@/components/result/repository-figure";
 import { ResumeTemplate } from "@/components/templates/resume";
-import type { RepositoryDocumentEntry } from "@/lib/github";
+import type { RepositoryDocumentEntry, RepositoryDocumentProfile } from "@/lib/github";
 import { getDictionary } from "@/lib/i18n";
 import type { ResumeDocumentData } from "@/lib/resume";
 import type { Locale, TemplateId } from "@/lib/schemas";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 type SharedTemplateProps = {
   avatarUrl?: string;
@@ -16,6 +18,9 @@ type SharedTemplateProps = {
 
 type RepositoryRenderProps = SharedTemplateProps & {
   name: string;
+  /** True on a signed-in result, where linked sites can be pictured on request. */
+  liveShots?: boolean;
+  profile?: RepositoryDocumentProfile | null;
   repositories: RepositoryDocumentEntry[];
   template: Exclude<TemplateId, "resume">;
 };
@@ -43,17 +48,42 @@ export function RenderTemplate(props: RepositoryRenderProps | ResumeRenderProps)
   );
 }
 
+type Repo = RepositoryDocumentEntry;
+
 function RepositoryDocument({
   avatarUrl,
   generatedAt,
+  liveShots = false,
   locale,
   name,
+  profile,
   profileUrl,
   repositories,
   template,
 }: RepositoryRenderProps) {
   const ko = locale === "ko";
   const dict = getDictionary(locale);
+  const pinned = repositories.filter((repo) => repo.pinned && repo.visibility === "public");
+  const recent = repositories.filter((repo) => !repo.pinned && repo.visibility === "public");
+  const selectedPrivate = repositories.filter((repo) => repo.visibility === "private");
+  // Without pins the recent list is the whole document, so it keeps the plain title.
+  const groups = [
+    { id: "pinned", title: ko ? "고정한 저장소" : "Pinned repositories", items: pinned },
+    {
+      id: "recent",
+      title: pinned.length
+        ? ko ? "최근 작업한 저장소" : "Recently pushed repositories"
+        : ko ? "저장소 목록" : "Repositories",
+      items: recent,
+    },
+    {
+      id: "private",
+      title: ko ? "선택한 비공개 저장소" : "Selected private repositories",
+      items: selectedPrivate,
+    },
+  ].filter((group) => group.items.length);
+  const image = (repo: Repo) => repositoryImage(repo, liveShots);
+  const meta = profileMeta(profile, locale);
 
   return (
     <DocumentShell
@@ -72,43 +102,508 @@ function RepositoryDocument({
             <img className="document-avatar float-right" alt="" src={avatarUrl} />
           ) : null}
           <h1 className="break-words">{name}</h1>
-          <a className="identity-link" href={profileUrl} rel="noreferrer" target="_blank">
-            {profileUrl.replace(/^https?:\/\//, "")}
-          </a>
+          {profile?.bio ? <p className="identity-headline">{profile.bio}</p> : null}
+          <p className="identity-meta text-xs">
+            <a href={profileUrl} rel="noreferrer" target="_blank">
+              {profileUrl.replace(/^https?:\/\//, "")}
+            </a>
+            {profile?.websiteUrl ? (
+              <a href={profile.websiteUrl} rel="noreferrer" target="_blank">
+                {displayUrl(profile.websiteUrl)}
+              </a>
+            ) : null}
+            {meta.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+          </p>
         </div>
       </header>
-      <SectionBlock title={ko ? "저장소 목록" : "Repositories"}>
-        {repositories.length ? (
-          <div className="repository-entries">
-            {repositories.map((repo) => (
-              <article className="document-project" key={repo.repoUrl}>
-                <div className="flex flex-wrap items-baseline gap-x-3">
-                  <h3 className="min-w-0 break-all font-semibold">
-                    <a href={repo.repoUrl} rel="noreferrer" target="_blank">
-                      {repo.name}
-                    </a>
-                  </h3>
-                  {repo.visibility === "private" ? (
-                    <p className="text-xs text-neutral-600">{ko ? "비공개" : "Private"}</p>
-                  ) : null}
-                </div>
-                {repo.description?.trim() ? (
-                  <p className="mt-1 break-words">{repo.description.trim()}</p>
-                ) : null}
-                <p className="mt-2 text-xs font-medium text-neutral-600">
-                  {[
-                    repo.language && `${ko ? "주 언어" : "Primary language"} ${repo.language}`,
-                    `${ko ? "스타" : "Stars"} ${formatNumber(repo.stars, locale)}`,
-                    `${ko ? "포크" : "Forks"} ${formatNumber(repo.forks, locale)}`,
-                  ].filter(Boolean).join(" · ")}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
+      {groups.length === 0 ? (
+        <SectionBlock title={ko ? "저장소 목록" : "Repositories"}>
           <p>{ko ? "표시할 저장소가 없습니다." : "There are no repositories to show."}</p>
-        )}
-      </SectionBlock>
+        </SectionBlock>
+      ) : template === "insight" ? (
+        <>
+          <RepositoryOverview locale={locale} repositories={repositories} />
+          <SectionBlock title={ko ? "작업 기간" : "Working periods"}>
+            <RepositoryTimeline locale={locale} repositories={repositories} />
+          </SectionBlock>
+          <SectionBlock title={ko ? "저장소별 기록" : "Records by repository"}>
+            <RepositoryLedger locale={locale} repositories={repositories} />
+          </SectionBlock>
+          {groups.map((group) => (
+            <SectionBlock key={group.id} title={group.title}>
+              <div className="repository-entries repository-notes" data-repository-group={group.id}>
+                {group.items.map((repo) => (
+                  <RepositoryNote key={repo.repoUrl} locale={locale} repo={repo} />
+                ))}
+              </div>
+            </SectionBlock>
+          ))}
+        </>
+      ) : template === "brief" ? (
+        groups.map((group) => (
+          <SectionBlock key={group.id} title={group.title}>
+            <div className="repository-entries repository-index" data-repository-group={group.id}>
+              {group.items.map((repo) => (
+                <RepositoryIndexItem image={image(repo)} key={repo.repoUrl} locale={locale} repo={repo} />
+              ))}
+            </div>
+          </SectionBlock>
+        ))
+      ) : (
+        groups.map((group, groupIndex) => (
+          <SectionBlock key={group.id} title={group.title}>
+            <div className="repository-entries repository-cases" data-repository-group={group.id}>
+              {group.items.map((repo, index) => (
+                <RepositoryCase
+                  image={image(repo)}
+                  key={repo.repoUrl}
+                  lead={groupIndex === 0 && index === 0}
+                  locale={locale}
+                  repo={repo}
+                />
+              ))}
+            </div>
+          </SectionBlock>
+        ))
+      )}
     </DocumentShell>
+  );
+}
+
+/** Host and path only: a query string is for the browser, not for the reader. */
+function displayUrl(value: string) {
+  try {
+    const url = new URL(value);
+    const path = decodeURI(url.pathname).replace(/\/$/, "");
+    return `${url.hostname.replace(/^www\./, "")}${path}`;
+  } catch {
+    return value;
+  }
+}
+
+type RepoImage = { src: string; caption?: string } | null;
+
+/** The author's own picture first; otherwise the linked site is pictured on request. */
+function repositoryImage(repo: Repo, liveShots: boolean): RepoImage {
+  if (repo.previewImageUrl) return { src: repo.previewImageUrl };
+  if (liveShots && repo.visibility === "public" && repo.homepageUrl.startsWith("https://"))
+    return {
+      src: `/api/site-shot?repo=${encodeURIComponent(repo.name)}`,
+      caption: displayUrl(repo.homepageUrl),
+    };
+  return null;
+}
+
+function profileMeta(profile: RepositoryDocumentProfile | null | undefined, locale: Locale) {
+  if (!profile) return [];
+  const ko = locale === "ko";
+  const since = profile.createdAt ? new Date(profile.createdAt).getUTCFullYear() : null;
+  return [
+    profile.location,
+    profile.company,
+    since ? (ko ? `GitHub ${since}년부터` : `On GitHub since ${since}`) : null,
+    profile.publicRepoCount
+      ? ko
+        ? `공개 저장소 ${formatNumber(profile.publicRepoCount, locale)}개`
+        : `${formatNumber(profile.publicRepoCount, locale)} public repositories`
+      : null,
+    profile.followers
+      ? ko
+        ? `팔로워 ${formatNumber(profile.followers, locale)}명`
+        : `${formatNumber(profile.followers, locale)} followers`
+      : null,
+  ].filter((item): item is string => Boolean(item));
+}
+
+function formatMonth(value: string | null, locale: Locale) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return locale === "ko"
+    ? `${date.getUTCFullYear()}.${String(date.getUTCMonth() + 1).padStart(2, "0")}`
+    : new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(date);
+}
+
+function formatPeriod(repo: Repo, locale: Locale) {
+  const start = formatMonth(repo.createdAt, locale);
+  const end = formatMonth(repo.pushedAt, locale);
+  if (start && end) return start === end ? start : `${start} – ${end}`;
+  if (end) return locale === "ko" ? `최근 푸시 ${end}` : `Last pushed ${end}`;
+  return start;
+}
+
+function formatShare(share: number) {
+  const percent = Math.round(share * 100);
+  return percent < 1 ? "<1%" : `${percent}%`;
+}
+
+/** Up to four named languages; the remainder is folded into one "other" segment. */
+function languageSegments(repo: Repo, locale: Locale) {
+  const named = repo.languages.slice(0, 4);
+  const rest = repo.languages.slice(4).reduce((sum, item) => sum + item.share, 0);
+  return rest > 0.005
+    ? [...named, { name: locale === "ko" ? "기타" : "Other", share: rest }]
+    : named;
+}
+
+type Fact = { label: string; value: string };
+
+/** Zero counts say nothing about the work, so only observed non-zero values are listed. */
+function repositoryFacts(repo: Repo, locale: Locale): Fact[] {
+  const ko = locale === "ko";
+  const count = (value: number) => formatNumber(value, locale);
+  const releaseMonth = formatMonth(repo.latestRelease?.publishedAt ?? null, locale);
+  const release = repo.latestRelease
+    ? `${repo.latestRelease.tag}${releaseMonth ? ` (${releaseMonth})` : ""}`
+    : null;
+  const facts: Array<Fact | null> = [
+    repo.commitCount
+      ? {
+          label: ko ? "커밋" : "Commits",
+          value:
+            repo.recentCommitCount && repo.recentCommitCount < repo.commitCount
+              ? ko
+                ? `${count(repo.commitCount)}회 (최근 1년 ${count(repo.recentCommitCount)}회)`
+                : `${count(repo.commitCount)} (${count(repo.recentCommitCount)} in the last year)`
+              : ko ? `${count(repo.commitCount)}회` : count(repo.commitCount),
+        }
+      : null,
+    repo.releaseCount
+      ? {
+          label: ko ? "릴리스" : "Releases",
+          value: ko
+            ? `${count(repo.releaseCount)}회${release ? `, 최신 ${release}` : ""}`
+            : `${count(repo.releaseCount)}${release ? `, latest ${release}` : ""}`,
+        }
+      : null,
+    repo.npm
+      ? {
+          label: "npm",
+          value: [
+            repo.npm.name,
+            repo.npm.version ? `v${repo.npm.version}` : null,
+            repo.npm.monthlyDownloads
+              ? ko
+                ? `월 ${count(repo.npm.monthlyDownloads)}회 설치`
+                : `${count(repo.npm.monthlyDownloads)} downloads a month`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(", "),
+        }
+      : null,
+    repo.stars ? { label: ko ? "스타" : "Stars", value: count(repo.stars) } : null,
+    repo.forks ? { label: ko ? "포크" : "Forks", value: count(repo.forks) } : null,
+    repo.license ? { label: ko ? "라이선스" : "License", value: repo.license } : null,
+  ];
+  return facts.filter((fact): fact is Fact => Boolean(fact));
+}
+
+function factSentence(facts: Fact[]) {
+  return facts.map((fact) => `${fact.label} ${fact.value}`).join(" · ");
+}
+
+function RepositoryHeading({ locale, repo }: { locale: Locale; repo: Repo }) {
+  const period = formatPeriod(repo, locale);
+  return (
+    <div className="repository-card-head">
+      <h3 className="min-w-0 break-all font-semibold">
+        <a href={repo.repoUrl} rel="noreferrer" target="_blank">
+          {repo.name}
+        </a>
+      </h3>
+      {repo.visibility === "private" ? (
+        <p className="repository-flag text-xs">{locale === "ko" ? "비공개" : "Private"}</p>
+      ) : null}
+      {period ? <p className="repository-period text-xs">{period}</p> : null}
+    </div>
+  );
+}
+
+function LanguageBar({ locale, repo }: { locale: Locale; repo: Repo }) {
+  const segments = languageSegments(repo, locale);
+  if (!segments.length)
+    return repo.language ? (
+      <p className="repository-languages text-xs">
+        {locale === "ko" ? "주 언어" : "Primary language"} {repo.language}
+      </p>
+    ) : null;
+  return (
+    <>
+      <div aria-hidden className="repository-language-bar">
+        {segments.map((item, index) => (
+          <span
+            className={cn("repository-language-segment", `is-rank-${index + 1}`)}
+            key={item.name}
+            style={{ flexGrow: Math.max(item.share, 0.015) }}
+          />
+        ))}
+      </div>
+      <p className="repository-languages text-xs">
+        {segments.map((item) => `${item.name} ${formatShare(item.share)}`).join(" · ")}
+      </p>
+    </>
+  );
+}
+
+function RepositoryLinks({ repo }: { repo: Repo }) {
+  return repo.homepageUrl ? (
+    <p className="repository-link text-xs">
+      <a href={repo.homepageUrl} rel="noreferrer" target="_blank">
+        {displayUrl(repo.homepageUrl)}
+      </a>
+    </p>
+  ) : null;
+}
+
+/** Brief: a contact sheet. One small picture, one sentence, one line of records. */
+function RepositoryIndexItem({
+  image,
+  locale,
+  repo,
+}: {
+  image: RepoImage;
+  locale: Locale;
+  repo: Repo;
+}) {
+  const line = [repo.language, factSentence(repositoryFacts(repo, locale).slice(0, 3))]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <article className="document-project repository-index-item print-break-inside-avoid">
+      {image ? <RepositoryFigure alt="" className="repository-thumb" src={image.src} /> : null}
+      <div className="min-w-0">
+        <RepositoryHeading locale={locale} repo={repo} />
+        {repo.description?.trim() ? (
+          <p className="repository-description break-words">{repo.description.trim()}</p>
+        ) : null}
+        {line ? <p className="repository-facts text-xs">{line}</p> : null}
+        <RepositoryLinks repo={repo} />
+      </div>
+    </article>
+  );
+}
+
+/** Profile: each repository as a small case study, led by its picture. */
+function RepositoryCase({
+  image,
+  lead,
+  locale,
+  repo,
+}: {
+  image: RepoImage;
+  lead: boolean;
+  locale: Locale;
+  repo: Repo;
+}) {
+  const facts = repositoryFacts(repo, locale);
+  const description = repo.description?.trim();
+  const intro = repo.readme.intro && repo.readme.intro !== description ? repo.readme.intro : null;
+  return (
+    <article
+      className={cn(
+        "document-project repository-case",
+        lead && "is-lead",
+        image && "has-figure",
+        !lead && "print-break-inside-avoid",
+      )}
+    >
+      {image ? (
+        <RepositoryFigure
+          alt={locale === "ko" ? `${repo.name} 화면` : `${repo.name} screen`}
+          caption={image.caption}
+          className="repository-shot"
+          src={image.src}
+        />
+      ) : null}
+      <div className="repository-case-body">
+        <RepositoryHeading locale={locale} repo={repo} />
+        {description ? <p className="repository-description break-words">{description}</p> : null}
+        {intro ? <p className="repository-intro break-words">{intro}</p> : null}
+        {repo.readme.highlights.length ? (
+          <ul className="repository-highlights">
+            {repo.readme.highlights.slice(0, lead ? 4 : 3).map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <div className="repository-case-record">
+        <LanguageBar locale={locale} repo={repo} />
+        {facts.length ? (
+          <dl className="repository-record">
+            {facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {repo.topics.length ? (
+          <p className="repository-topics text-xs">
+            {repo.topics.map((topic) => `#${topic}`).join("  ")}
+          </p>
+        ) : null}
+        <RepositoryLinks repo={repo} />
+      </div>
+    </article>
+  );
+}
+
+/** Insight: the prose that the charts above cannot carry. */
+function RepositoryNote({ locale, repo }: { locale: Locale; repo: Repo }) {
+  const description = repo.description?.trim() || repo.readme.intro;
+  const facts = factSentence(repositoryFacts(repo, locale));
+  return (
+    <article className="document-project repository-note print-break-inside-avoid">
+      <RepositoryHeading locale={locale} repo={repo} />
+      {description ? <p className="repository-description break-words">{description}</p> : null}
+      <LanguageBar locale={locale} repo={repo} />
+      {facts ? <p className="repository-facts text-xs">{facts}</p> : null}
+      <RepositoryLinks repo={repo} />
+    </article>
+  );
+}
+
+/** Totals of the entries printed below; nothing here is inferred or compared. */
+function RepositoryOverview({ locale, repositories }: { locale: Locale; repositories: Repo[] }) {
+  const ko = locale === "ko";
+  const count = (value: number) => formatNumber(value, locale);
+  const sum = (pick: (repo: Repo) => number | null | undefined) =>
+    repositories.reduce((total, repo) => total + (pick(repo) ?? 0), 0);
+  const commits = sum((repo) => repo.commitCount);
+  const recentCommits = sum((repo) => repo.recentCommitCount);
+  const releases = sum((repo) => repo.releaseCount);
+  const downloads = sum((repo) => repo.npm?.monthlyDownloads);
+  const primary = new Map<string, number>();
+  repositories.forEach((repo) => {
+    if (repo.language) primary.set(repo.language, (primary.get(repo.language) ?? 0) + 1);
+  });
+  const languages = [...primary.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, 3)
+    .map(([language, total]) => (ko ? `${language} ${total}곳` : `${language} × ${total}`))
+    .join(" · ");
+  const facts: Array<Fact | null> = [
+    {
+      label: ko ? "담은 저장소" : "Repositories listed",
+      value: ko ? `${count(repositories.length)}개` : count(repositories.length),
+    },
+    commits
+      ? { label: ko ? "기본 브랜치 커밋" : "Default-branch commits", value: ko ? `${count(commits)}회` : count(commits) }
+      : null,
+    recentCommits
+      ? { label: ko ? "최근 1년 커밋" : "Commits, last year", value: ko ? `${count(recentCommits)}회` : count(recentCommits) }
+      : null,
+    releases
+      ? { label: ko ? "릴리스" : "Releases", value: ko ? `${count(releases)}회` : count(releases) }
+      : null,
+    downloads
+      ? { label: ko ? "npm 월 설치" : "npm downloads a month", value: ko ? `${count(downloads)}회` : count(downloads) }
+      : null,
+    languages ? { label: ko ? "주 언어" : "Primary languages", value: languages } : null,
+  ];
+
+  return (
+    <div className="document-facts repository-overview">
+      {facts
+        .filter((fact): fact is Fact => Boolean(fact))
+        .map((fact) => (
+          <div data-document-fact key={fact.label}>
+            <p>{fact.label}</p>
+            <p>{fact.value}</p>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+/** One bar per repository, from its creation to its latest push, on a shared year axis. */
+function RepositoryTimeline({ locale, repositories }: { locale: Locale; repositories: Repo[] }) {
+  const rows = repositories
+    .map((repo) => ({
+      repo,
+      start: repo.createdAt ? new Date(repo.createdAt).getTime() : NaN,
+      end: repo.pushedAt ? new Date(repo.pushedAt).getTime() : NaN,
+    }))
+    .filter((row) => Number.isFinite(row.start) && Number.isFinite(row.end) && row.end >= row.start)
+    .sort((left, right) => left.start - right.start);
+  if (!rows.length)
+    return <p>{locale === "ko" ? "기간을 확인할 수 있는 저장소가 없습니다." : "No repository reports its dates."}</p>;
+  const firstYear = new Date(Math.min(...rows.map((row) => row.start))).getUTCFullYear();
+  const lastYear = new Date(Math.max(...rows.map((row) => row.end))).getUTCFullYear();
+  const axisStart = Date.UTC(firstYear, 0, 1);
+  const axisEnd = Date.UTC(lastYear + 1, 0, 1);
+  const position = (time: number) => ((time - axisStart) / (axisEnd - axisStart)) * 100;
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
+  // Long histories would crowd the axis, so only every n-th year is labelled.
+  const step = Math.ceil(years.length / 8);
+  const grid: ReactNode = years.map((year) => (
+    <span
+      className="repository-timeline-year"
+      key={year}
+      style={{ left: `${position(Date.UTC(year, 0, 1))}%` }}
+    >
+      {(year - firstYear) % step === 0 ? year : ""}
+    </span>
+  ));
+
+  return (
+    <div className="repository-timeline">
+      <div aria-hidden className="repository-timeline-axis">
+        <span />
+        <div>{grid}</div>
+      </div>
+      {rows.map(({ repo, start, end }) => (
+        <p className="repository-timeline-row text-xs" key={repo.repoUrl}>
+          <span className="repository-timeline-name">{repo.name}</span>
+          <span className="repository-timeline-track">
+            <span
+              className={cn("repository-timeline-bar", !repo.pinned && "is-quiet")}
+              style={{
+                left: `${position(start)}%`,
+                width: `${Math.max(position(end) - position(start), 0.8)}%`,
+              }}
+            />
+          </span>
+          <span className="repository-timeline-period">{formatPeriod(repo, locale)}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function RepositoryLedger({ locale, repositories }: { locale: Locale; repositories: Repo[] }) {
+  const ko = locale === "ko";
+  const cell = (value: number | null | undefined) => (value ? formatNumber(value, locale) : "–");
+  const columns = ko
+    ? ["저장소", "주 언어", "커밋", "최근 1년", "릴리스", "스타", "npm 월 설치"]
+    : ["Repository", "Language", "Commits", "Last year", "Releases", "Stars", "npm / month"];
+  return (
+    <div className="repository-ledger">
+      <p className="repository-ledger-row is-head text-xs">
+        {columns.map((column) => (
+          <span key={column}>{column}</span>
+        ))}
+      </p>
+      {repositories.map((repo) => (
+        <p className="repository-ledger-row text-xs" key={repo.repoUrl}>
+          <span>{repo.name}</span>
+          <span>{repo.language ?? "–"}</span>
+          <span>{cell(repo.commitCount)}</span>
+          <span>{cell(repo.recentCommitCount)}</span>
+          <span>{cell(repo.releaseCount)}</span>
+          <span>{cell(repo.stars)}</span>
+          <span>{cell(repo.npm?.monthlyDownloads)}</span>
+        </p>
+      ))}
+    </div>
   );
 }

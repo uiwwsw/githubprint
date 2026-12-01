@@ -34,7 +34,7 @@ function repositoryGuide(id: Exclude<TemplateId, "resume">, locale: Locale): Gui
       sections: [
         { title: "GitHub 프로필", body: "계정 이름과 GitHub 프로필 링크가 상단에 들어갑니다." },
         { title: shortLabel, body: description },
-        { title: "저장소 정보", body: "GitHub에서 읽은 이름, 설명, 링크, 주 언어, 스타 수, 포크 수를 표시합니다." },
+        { title: "저장소 정보", body: "프로필에 고정한 저장소를 먼저 싣고 최근 푸시한 저장소를 더합니다. GitHub에 기록된 언어 구성, 작업 기간, 커밋, 릴리스에 README의 소개와 기능, npm 패키지, 화면 그림을 함께 표시합니다. 그림은 README의 첫 이미지를 쓰고, 없으면 연결된 사이트를 찍습니다." },
       ],
       preparation: "GitHub로 로그인한 뒤 저장소 목록을 고르세요. 공개 범위와 디자인을 선택하고 미리보기를 엽니다.",
     };
@@ -48,7 +48,7 @@ function repositoryGuide(id: Exclude<TemplateId, "resume">, locale: Locale): Gui
     sections: [
       { title: "GitHub profile", body: "Your account name and a link to your GitHub profile appear at the top." },
       { title: shortLabel, body: description },
-      { title: "Repository details", body: "Each repository shows its name, description, link, primary language, star count, and fork count from GitHub." },
+      { title: "Repository details", body: "Pinned repositories come first, followed by recently pushed ones. Each entry combines what GitHub records (language breakdown, working period, commits, releases) with the README introduction and features, the npm package, and a picture: the first README image, or a capture of the linked site." },
     ],
     preparation: "Sign in with GitHub, choose Repository list, then select the visibility and design.",
   };

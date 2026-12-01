@@ -1,4 +1,129 @@
-import type { GitHubSourceData } from "@/lib/github";
+import type {
+  GitHubSourceData,
+  RepositoryDocumentEntry,
+  RepositoryDocumentProfile,
+} from "@/lib/github";
+
+/** Drawn stand-ins for the example document: no real product is pictured. */
+function sampleScreen(tint: string, ink: string, layout: "editor" | "board" | "page") {
+  const body =
+    layout === "editor"
+      ? `<rect x="40" y="96" width="250" height="424" fill="${ink}" opacity=".1"/><rect x="330" y="96" width="590" height="34" fill="${ink}" opacity=".85"/><rect x="330" y="156" width="520" height="14" fill="${ink}" opacity=".3"/><rect x="330" y="186" width="560" height="14" fill="${ink}" opacity=".3"/><rect x="330" y="216" width="410" height="14" fill="${ink}" opacity=".3"/><rect x="330" y="276" width="590" height="244" fill="#fff"/><rect x="360" y="306" width="300" height="16" fill="${ink}" opacity=".55"/><rect x="360" y="340" width="480" height="10" fill="${ink}" opacity=".2"/><rect x="360" y="362" width="440" height="10" fill="${ink}" opacity=".2"/>`
+      : layout === "board"
+        ? [0, 1, 2]
+            .map(
+              (column) =>
+                `<rect x="${40 + column * 300}" y="96" width="280" height="424" fill="${ink}" opacity=".07"/><rect x="${58 + column * 300}" y="116" width="120" height="14" fill="${ink}" opacity=".7"/>` +
+                [0, 1, 2]
+                  .slice(0, 3 - column)
+                  .map(
+                    (row) =>
+                      `<rect x="${58 + column * 300}" y="${150 + row * 112}" width="244" height="96" fill="#fff"/><rect x="${74 + column * 300}" y="${168 + row * 112}" width="150" height="10" fill="${ink}" opacity=".45"/><rect x="${74 + column * 300}" y="${190 + row * 112}" width="200" height="8" fill="${ink}" opacity=".2"/>`,
+                  )
+                  .join(""),
+            )
+            .join("")
+        : `<rect x="140" y="110" width="680" height="40" fill="${ink}" opacity=".85"/><rect x="140" y="176" width="620" height="12" fill="${ink}" opacity=".3"/><rect x="140" y="200" width="660" height="12" fill="${ink}" opacity=".3"/><rect x="140" y="224" width="480" height="12" fill="${ink}" opacity=".3"/><rect x="140" y="276" width="680" height="150" fill="${ink}" opacity=".1"/><rect x="140" y="452" width="560" height="12" fill="${ink}" opacity=".3"/><rect x="140" y="476" width="610" height="12" fill="${ink}" opacity=".3"/>`;
+  return (
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560"><rect width="960" height="560" fill="${tint}"/><rect width="960" height="56" fill="#fff"/><circle cx="34" cy="28" r="7" fill="${ink}" opacity=".3"/><circle cx="58" cy="28" r="7" fill="${ink}" opacity=".3"/><rect x="330" y="16" width="300" height="24" rx="12" fill="${tint}"/>${body}</svg>`,
+    )
+  );
+}
+
+export const mockRepositoryDocumentProfile: RepositoryDocumentProfile = {
+  bio: "MVP를 빠르게 만들고 제품 문서를 깔끔하게 다듬는 개발자",
+  company: null,
+  location: "Seoul",
+  websiteUrl: "https://example.com",
+  followers: 128,
+  publicRepoCount: 18,
+  createdAt: "2022-05-10T09:00:00.000Z",
+};
+
+export const mockRepositoryDocumentDetails: Record<
+  string,
+  Pick<
+    RepositoryDocumentEntry,
+    | "languages"
+    | "createdAt"
+    | "commitCount"
+    | "recentCommitCount"
+    | "releaseCount"
+    | "latestRelease"
+    | "license"
+    | "readme"
+    | "previewImageUrl"
+    | "npm"
+  >
+> = {
+  "githubprint-web": {
+    languages: [
+      { name: "TypeScript", share: 0.82 },
+      { name: "CSS", share: 0.11 },
+      { name: "MDX", share: 0.07 },
+    ],
+    createdAt: "2025-10-02T09:00:00.000Z",
+    commitCount: 412,
+    recentCommitCount: 268,
+    releaseCount: 9,
+    latestRelease: { tag: "v1.4.0", publishedAt: "2026-02-20T09:00:00.000Z" },
+    license: "MIT",
+    readme: {
+      intro:
+        "GitHub에 쌓인 저장소를 한 장의 문서로 정리합니다. 로그인하면 고정한 저장소와 최근 작업을 읽어 PDF, Word, HTML로 저장할 수 있는 화면을 만듭니다.",
+      highlights: [
+        "한국어와 영어 문서를 같은 구성으로 출력",
+        "A4 인쇄에 맞춘 페이지 나눔",
+        "편집 가능한 Word 파일 내보내기",
+      ],
+      imageUrl: null,
+    },
+    previewImageUrl: sampleScreen("#e9f0ec", "#27674c", "page"),
+    npm: null,
+  },
+  "proto-kit": {
+    languages: [
+      { name: "TypeScript", share: 0.64 },
+      { name: "CSS", share: 0.36 },
+    ],
+    createdAt: "2025-03-11T09:00:00.000Z",
+    commitCount: 138,
+    recentCommitCount: 41,
+    releaseCount: 0,
+    latestRelease: null,
+    license: "MIT",
+    readme: {
+      intro:
+        "아이디어를 하루 안에 화면으로 옮기기 위한 컴포넌트 모음입니다. 폼, 목록, 빈 화면 같은 자주 쓰는 조각을 바로 붙여 쓸 수 있습니다.",
+      highlights: ["복사해서 쓰는 화면 조각 24종", "밝은 화면과 어두운 화면 지원"],
+      imageUrl: null,
+    },
+    previewImageUrl: sampleScreen("#eaeff5", "#365c82", "board"),
+    npm: { name: "proto-kit", version: "0.9.2", monthlyDownloads: 1840 },
+  },
+  "doc-polish": {
+    languages: [
+      { name: "MDX", share: 0.58 },
+      { name: "TypeScript", share: 0.42 },
+    ],
+    createdAt: "2024-11-05T09:00:00.000Z",
+    commitCount: 76,
+    recentCommitCount: 12,
+    releaseCount: 2,
+    latestRelease: { tag: "v0.2.0", publishedAt: "2025-12-01T09:00:00.000Z" },
+    license: null,
+    readme: {
+      intro:
+        "제품 문서의 제목 단계, 링크, 표를 점검하고 읽기 좋은 구조로 다시 정리하는 Markdown 도구입니다.",
+      highlights: [],
+      imageUrl: null,
+    },
+    previewImageUrl: null,
+    npm: null,
+  },
+};
 
 export const mockGitHubProfile: GitHubSourceData = {
   account: {

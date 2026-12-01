@@ -73,13 +73,18 @@ for (const locale of ["ko", "en"] as const) {
         for (const value of expected)
           expect(text, `Missing text: ${value}`).toContain(plain(value));
         expect(await reader.locator("h1").count()).toBe(1);
+        // Brief and Profile carry the two example pictures along with the avatar.
         expect(await reader.locator("article img").count()).toBe(
-          hasAvatar ? 1 : 0,
+          (hasAvatar ? 1 : 0) + (template === "brief" || template === "profile" ? 2 : 0),
+        );
+        expect(await reader.locator("article figure img").count()).toBe(
+          template === "brief" || template === "profile" ? 2 : 0,
         );
         if (hasAvatar)
           expect(
             await reader
               .locator("article img")
+              .first()
               .evaluate(
                 (image: HTMLImageElement) =>
                   image.complete && image.naturalWidth > 0,

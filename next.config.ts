@@ -5,6 +5,13 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  outputFileTracingIncludes: {
+    "/api/site-shot": [
+      "./node_modules/@sparticuz/chromium/bin/**",
+      "./node_modules/pretendard/dist/public/static/Pretendard-Regular.otf",
+    ],
+  },
   async headers() {
     const privateHeaders = [
       { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
@@ -19,6 +26,7 @@ const nextConfig: NextConfig = {
       { source: "/api/resume-asset", headers: privateHeaders },
       { source: "/api/document-configuration", headers: privateHeaders },
       { source: "/api/github/:path*", headers: privateHeaders },
+      { source: "/api/site-shot", headers: privateHeaders },
     ];
   },
 };

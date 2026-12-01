@@ -383,21 +383,21 @@ const dictionaries: Record<Locale, Dictionary> = {
     templateMeta: {
       brief: {
         label: "Brief",
-        shortLabel: "간결한 목록",
-        description: "여백을 줄여 저장소를 한눈에 보여줍니다.",
-        emphasis: "저장소 이름과 설명을 줄마다 배치합니다.",
+        shortLabel: "한 장 색인",
+        description: "저장소를 썸네일과 한 줄 기록으로 두 단에 나란히 싣습니다.",
+        emphasis: "한 장에 전체 저장소를 훑어볼 수 있습니다.",
       },
       profile: {
         label: "Profile",
-        shortLabel: "첫 항목 강조",
-        description: "첫 저장소를 파란색 카드로 강조합니다.",
-        emphasis: "프로젝트 목록의 첫 항목에 여백을 더 줍니다.",
+        shortLabel: "화면과 소개",
+        description: "저장소마다 화면 그림, README 소개와 기능, 기록을 함께 싣습니다.",
+        emphasis: "첫 저장소는 화면을 크게 보여줍니다.",
       },
       insight: {
         label: "Insight",
-        shortLabel: "카드 목록",
-        description: "각 저장소를 따뜻한 색의 카드로 보여줍니다.",
-        emphasis: "저장소별로 설명을 읽기 쉽게 구분합니다.",
+        shortLabel: "기간과 기록",
+        description: "합계, 작업 기간 차트, 저장소별 기록 표를 싣습니다.",
+        emphasis: "언제 무엇을 얼마나 작업했는지 숫자로 보여줍니다.",
       },
       resume: {
         label: "Resume",
@@ -646,21 +646,21 @@ const dictionaries: Record<Locale, Dictionary> = {
     templateMeta: {
       brief: {
         label: "Brief",
-        shortLabel: "Compact list",
-        description: "A compact layout for scanning repositories.",
-        emphasis: "Names and descriptions sit in simple rows.",
+        shortLabel: "One-page index",
+        description: "Repositories side by side in two columns, each with a thumbnail and one line of records.",
+        emphasis: "Every repository fits on a single page.",
       },
       profile: {
         label: "Profile",
-        shortLabel: "Featured first",
-        description: "A blue card highlights the first repository.",
-        emphasis: "The first entry has more room on the page.",
+        shortLabel: "Pictures and introductions",
+        description: "Each repository with its picture, README introduction and features, and records.",
+        emphasis: "The first repository gets a large picture.",
       },
       insight: {
         label: "Insight",
-        shortLabel: "Cards",
-        description: "A warm-toned card for each repository.",
-        emphasis: "Each repository has its own card and description.",
+        shortLabel: "Periods and records",
+        description: "Totals, a chart of working periods, and a table of records by repository.",
+        emphasis: "Shows when each repository was worked on, and how much, in numbers.",
       },
       resume: {
         label: "Resume",

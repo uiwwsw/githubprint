@@ -260,14 +260,17 @@ export function SelfGenerator({
     {
       value: "public" as const,
       title: t("공개 저장소만", "Public repositories only"),
-      text: t("공개 저장소를 최대 5개 담습니다.", "Include up to five public repositories."),
+      text: t(
+        "프로필에 고정한 저장소를 모두 담고, 최근 푸시한 공개 저장소를 4개까지 더합니다.",
+        "Includes every pinned repository, plus up to four recently pushed public ones.",
+      ),
     },
     {
       value: "private-details" as const,
       title: t("비공개 저장소도 포함", "Include private repositories"),
       text: t(
-        "고른 비공개 저장소의 이름, 설명, 링크, 언어, 스타 수, 포크 수도 파일에 들어갑니다.",
-        "Files also include the names, descriptions, links, languages, and star and fork counts of the private repositories you choose.",
+        "고른 비공개 저장소의 이름, 설명, 링크, 주 언어, 토픽, 작업 기간, 스타 수, 포크 수도 파일에 들어갑니다.",
+        "Files also include the names, descriptions, links, primary languages, topics, working periods, and star and fork counts of the private repositories you choose.",
       ),
     },
   ];

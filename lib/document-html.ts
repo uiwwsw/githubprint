@@ -42,6 +42,8 @@ export const DOCUMENT_TAGS = new Set([
   "br",
   "hr",
   "img",
+  "figure",
+  "figcaption",
   "time",
   "table",
   "thead",

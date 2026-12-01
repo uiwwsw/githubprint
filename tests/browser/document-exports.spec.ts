@@ -33,12 +33,24 @@ for (const locale of ["ko", "en"] as const) {
         );
       }
       if (template !== "resume") {
-        const repositories = page.locator(".repository-entries a");
+        const repositories = page.locator(".repository-entries h3 a");
         await expect(repositories).toHaveText(["githubprint-web", "proto-kit", "doc-polish"]);
         await expect(repositories.first()).toHaveAttribute("href", "https://github.com/example/githubprint-web");
-        await expect(page.locator(".document-project").first()).toContainText(
-          locale === "ko" ? "주 언어 TypeScript · 스타 42 · 포크 2" : "Primary language TypeScript · Stars 42 · Forks 2",
-        );
+        const first = page.locator(".document-project").first();
+        if (template === "brief") {
+          await expect(first).toContainText(
+            locale === "ko" ? "TypeScript · 커밋 412회 (최근 1년 268회) · 릴리스 9회, 최신 v1.4.0 (2026.02)" : "TypeScript · Commits 412 (268 in the last year) · Releases 9, latest v1.4.0 (Feb 2026)",
+          );
+          await expect(page.locator(".repository-thumb img")).toHaveCount(2);
+        } else if (template === "profile") {
+          await expect(first.locator(".repository-shot img")).toHaveCount(1);
+          await expect(first.locator(".repository-highlights li")).toHaveCount(3);
+          await expect(first.locator(".repository-record")).toContainText("MIT");
+        } else {
+          await expect(page.locator(".repository-overview")).toHaveCount(1);
+          await expect(page.locator(".repository-timeline-row")).toHaveCount(3);
+          await expect(page.locator(".repository-ledger-row")).toHaveCount(4);
+        }
       } else {
         const company = page.locator(".resume-company");
         await expect(company.getByRole("heading", { level: 3 })).toHaveText(
@@ -111,7 +123,8 @@ for (const locale of ["ko", "en"] as const) {
       // A text-only rebuild would pass content checks but lose the template.
       if (template !== "brief") {
         expect((xml.match(/<w:tbl>/g) ?? []).length).toBeGreaterThan(0);
-        expect(xml).toContain("w:shd");
+        // Only Profile tints a block: its lead repository.
+        if (template === "profile") expect(xml).toContain("w:shd");
       }
       const accent =
         template === "profile"
@@ -159,7 +172,10 @@ for (const locale of ["ko", "en"] as const) {
         tagged: true,
       });
       if (template !== "resume") {
-        expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+        // Brief is the one-page index; pictures and charts may carry the others onto a second page.
+        const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
+        if (template === "brief") expect(pages).toHaveLength(1);
+        else expect(pages.length).toBeLessThanOrEqual(2);
       }
       await page.screenshot({
         path: path.join(output, `${filename}-screen.png`),

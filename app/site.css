@@ -459,15 +459,87 @@
   display: block;
   font-size: 1.25em;
 }
-.gp-mini-repos-profile .gp-mini-project:first-child {
-  padding: 6px;
-  border-top: 2px solid #365c82;
+.gp-mini-picture {
+  display: block;
+  aspect-ratio: 16 / 10;
+  border: 1px solid color-mix(in srgb, var(--mini-accent) 22%, white);
+  background:
+    linear-gradient(var(--mini-accent), var(--mini-accent)) 12% 30% / 46% 9% no-repeat,
+    linear-gradient(#cfd6d1, #cfd6d1) 12% 50% / 62% 4% no-repeat,
+    linear-gradient(#cfd6d1, #cfd6d1) 12% 62% / 50% 4% no-repeat,
+    color-mix(in srgb, var(--mini-accent) 9%, white);
+}
+.gp-mini-index {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1.4em;
+}
+.gp-mini-index-item {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  gap: 0.7em;
+  align-items: start;
+  padding: 0.8em 0;
+  border-bottom: 1px solid #e7e9eb;
+}
+.gp-mini-index-item .gp-mini-picture {
+  aspect-ratio: 4 / 3;
+}
+.gp-mini-index-item .gp-mini-project,
+.gp-mini-lead .gp-mini-project,
+.gp-mini-case .gp-mini-project {
+  padding: 0;
+  border: 0;
+}
+.gp-mini-index-item .gp-mini-project strong {
+  font-size: 1.05em;
+}
+.gp-mini-index-item .gp-mini-text {
+  display: none;
+}
+.gp-mini-lead {
+  padding: 0.9em;
+  border-top: 2px solid var(--mini-accent);
   background: #f1f5f9;
 }
-.gp-mini-repos-insight .gp-mini-project {
-  padding: 5px;
-  border-inline-start: 1px solid #866b39;
+.gp-mini-lead .gp-mini-picture {
+  aspect-ratio: 16 / 8;
+  margin-bottom: 0.8em;
+  background-color: #fff;
+}
+.gp-mini-case {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 1em;
+  padding: 1em 0;
+}
+.gp-mini-timeline > div {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 0.8em;
+  align-items: center;
+  padding: 0.3em 0;
+  font-weight: 700;
+}
+.gp-mini-timeline i {
+  position: relative;
+  height: 0.7em;
   background: #f8f6f0;
+}
+.gp-mini-timeline b {
+  position: absolute;
+  inset-block: 0;
+  background: var(--mini-accent);
+}
+.gp-mini-ledger > div {
+  display: grid;
+  grid-template-columns: 1fr 3.4em 2.4em;
+  padding: 0.45em 0;
+  border-bottom: 1px solid #e7e9eb;
+  font-variant-numeric: tabular-nums;
+}
+.gp-mini-ledger span + span {
+  text-align: end;
 }
 .gp-mini-chips {
   display: flex;
