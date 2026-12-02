@@ -1,3 +1,3 @@
 {
-  "description": "Turn your GitHub account into a repository document or a resume. Pinned repositories with README highlights, site pictures, monthly commits and merged pull requests, in three layouts. Korean or English, exported as PDF, Word or HTML."
+  "description": "GitHub 기록으로 저장소 목록 문서와 이력서를 만드는 웹 서비스입니다. 고정한 저장소의 README 소개, 사이트 화면 그림, 월별 커밋, 머지된 PR 수를 세 가지 디자인으로 담고, 한국어나 영어로 PDF, Word, HTML로 저장합니다."
 }
