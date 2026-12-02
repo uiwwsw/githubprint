@@ -528,8 +528,8 @@ export function SelfGenerator({
               </h3>
               <p className="mt-2 text-[13px] leading-6 text-ink-soft">
                 {t(
-                  "내 비공개 저장소에서 최대 3개까지 고를 수 있습니다.",
-                  "Choose up to three of your private repositories.",
+                  "내 비공개 저장소에서 최대 50개까지 고를 수 있습니다.",
+                  "Choose up to 50 of your private repositories.",
                 )}
               </p>
               {repoError ? (

@@ -44,7 +44,7 @@ export const documentCopy = {
     templateHint:
       "Brief는 한 장 색인, Profile은 화면 그림을 앞세운 소개, Insight는 월별 커밋과 작업 기간, 기록을 보여줍니다.",
     ledgerTitle: "문서에 들어가는 내용",
-    ledgerIntro: "프로필에 고정한 저장소를 모두 담고 최근 푸시한 공개 저장소를 4개까지 더합니다. 비공개 저장소는 최대 3개까지 직접 고를 수 있습니다.",
+    ledgerIntro: "프로필에 고정한 저장소를 모두 담고 최근 푸시한 공개 저장소를 4개까지 더합니다. 비공개 저장소는 최대 50개까지 직접 고를 수 있습니다.",
     ledgerInTitle: "저장소 목록",
     ledgerIn: ["GitHub 프로필의 소개와 링크", "저장소 설명, README의 소개와 기능 목록", "README 이미지 또는 연결된 사이트를 찍은 화면", "언어 구성, 작업 기간, 월별 커밋, 릴리스 수, npm 패키지", "다른 공개 저장소에 머지된 PR 수"],
     ledgerOutTitle: "이력서",
@@ -160,7 +160,7 @@ export const documentCopy = {
     templateHint:
       "Brief is a one-page index, Profile leads each repository with its picture, and Insight shows commits by month, working periods, and records.",
     ledgerTitle: "What goes in your document",
-    ledgerIntro: "Includes every repository pinned on your profile, plus up to four recently pushed public ones. You can also select up to three private repositories.",
+    ledgerIntro: "Includes every repository pinned on your profile, plus up to four recently pushed public ones. You can also select up to 50 private repositories.",
     ledgerInTitle: "Repository list",
     ledgerIn: ["Bio and links from your GitHub profile", "Repository descriptions, with the introduction and feature list from each README", "A README image, or a capture of the linked site", "Language breakdown, working period, commits by month, release counts, npm package", "Pull requests merged into other public repositories"],
     ledgerOutTitle: "Resume",
