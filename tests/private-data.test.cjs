@@ -76,6 +76,7 @@ const {
   defaultDocumentOptions,
   documentOptionsSchema,
   hasPrivateRepoPermission,
+  MAX_PRIVATE_REPOS,
   needsPrivatePermission,
 } = require("../lib/document-options.ts");
 const {
@@ -170,6 +171,24 @@ test("configuration is encrypted, bound to the account and template, expires, an
   );
 });
 
+test("the longest allowed private selection fits a result URL every client accepts", () => {
+  // RFC 9110 section 4.1: support URIs of at least 8,000 octets. Worst case is the
+  // longest GitHub login and the longest repository name for every selection.
+  const options = documentOptionsSchema.parse({
+    ...defaultDocumentOptions("insight"),
+    analysisScope: "private-details",
+    privateRepos: Array.from({ length: MAX_PRIVATE_REPOS }, (_, i) =>
+      `${String(i).padStart(3, "0")}${"x".repeat(97)}`,
+    ),
+  });
+  const token = createDocumentConfiguration(options, {
+    ...session,
+    user: { ...session.user, login: "x".repeat(39) },
+  });
+  const url = `https://githubprint.vercel.app/en/result/insight?config=${encodeURIComponent(token)}`;
+  assert.ok(url.length <= 8000, `${url.length} characters`);
+});
+
 test("template choices normalize unrelated fields and require bounded explicit selections", () => {
   assert.equal(
     needsPrivatePermission({
@@ -185,7 +204,7 @@ test("template choices normalize unrelated fields and require bounded explicit s
     privateRepos: ["old"],
   });
   assert.deepEqual(normalized.privateRepos, []);
-  for (const names of [[], [".."], ["other/secret"], ["a", "b", "c", "d"]])
+  for (const names of [[], [".."], ["other/secret"], Array.from({ length: MAX_PRIVATE_REPOS + 1 }, (_, i) => `repo-${i}`)])
     assert.equal(
       documentOptionsSchema.safeParse({
         ...defaultDocumentOptions("profile"),

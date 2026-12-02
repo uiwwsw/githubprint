@@ -1,7 +1,12 @@
 import { z } from "zod";
 import type { TemplateId } from "@/lib/schemas";
 
-export const MAX_PRIVATE_REPOS = 3;
+/**
+ * Selected names travel inside the encrypted result URL. Fifty names of the
+ * longest length GitHub allows keep that URL under the 8,000 octets RFC 9110
+ * asks every client and server to accept; tests/private-data.test.cjs checks it.
+ */
+export const MAX_PRIVATE_REPOS = 50;
 export const documentOptionsSchema = z
   .object({
     template: z.enum(["brief", "profile", "insight", "resume"]),

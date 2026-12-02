@@ -12,7 +12,7 @@
   "features": [
     "GitHub 로그인으로 저장소 목록 문서 만들기",
     "고정한 저장소와 최근 공개 저장소 4개를 함께 담기",
-    "비공개 저장소를 3개까지 골라 넣기",
+    "고른 비공개 저장소도 함께 담기",
     "저장소마다 README의 소개와 기능 정리",
     "README 그림이나 연결된 사이트 화면 첨부",
     "월별 커밋 표와 작업 기간 차트",
@@ -27,7 +27,7 @@
     "steps": [
       {
         "title": "GitHub로 로그인하기",
-        "text": "프로필에 고정한 저장소와 최근 공개 저장소로 문서가 만들어집니다. 비공개 저장소는 3개까지 골라 넣습니다."
+        "text": "프로필에 고정한 저장소와 최근 공개 저장소로 문서가 만들어집니다. 비공개 저장소는 50개까지 골라 넣습니다."
       },
       {
         "title": "디자인 고르기",
@@ -54,6 +54,6 @@
   ],
   "evidence": {
     "verifiedAt": "2026-12-02",
-    "note": "githubprint.vercel.app, /en and /preview HTTP 200. Home describes the Brief, Profile and Insight layouts, four recent public repositories, up to three private ones, resume.yaml resumes and PDF, Word and HTML export; README on main f6c52fe agrees."
+    "note": "githubprint.vercel.app, /en and /preview HTTP 200. Home describes the Brief, Profile and Insight layouts, four recent public repositories, up to 50 private ones, resume.yaml resumes and PDF, Word and HTML export; README on main f6c52fe agrees."
   }
 }
