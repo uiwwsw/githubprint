@@ -23,6 +23,7 @@
   ],
   "status": "live",
   "page": {
+    "problem": "GitHub 기록은 그대로 제출하기엔 흩어져 있다",
     "label": "GitHub 기록으로 저장소 문서와 이력서를 만드는 웹 서비스",
     "steps": [
       {
