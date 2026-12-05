@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Turn GitHub into a shareable, PDF-ready developer brief.",
   "private": true,
+  "license": "MIT",
   "packageManager": "npm@10.9.2",
   "engines": {
     "node": ">=20.9.0",
