@@ -80,7 +80,7 @@ export function SelfGenerator({
         ? current
         : { ...current, resumeSource: autoResumeSource },
     );
-  }, [autoResumeSource]);
+  }, [autoResumeSource, options.resumeSource]);
   const includePrivate = !resume && options.analysisScope === "private-details";
   const needsPermission = needsPrivatePermission(options);
   const storageKey = `githubprint:pending-configuration:${username.toLowerCase()}`;
@@ -118,6 +118,8 @@ export function SelfGenerator({
   useEffect(() => {
     setReadiness(null);
     if (!resume) return;
+    // Restored drafts or template resets can carry a stale source; wait for the auto source to apply.
+    if (options.resumeSource !== autoResumeSource) return;
     if (options.resumeSource === "authorized" && !canReadPrivate) {
       setReadiness({
         source: options.resumeSource,
@@ -149,7 +151,7 @@ export function SelfGenerator({
           });
       });
     return () => controller.abort();
-  }, [resume, options.resumeSource, canReadPrivate, locale, sourceRetry]);
+  }, [resume, options.resumeSource, autoResumeSource, canReadPrivate, locale, sourceRetry]);
 
   useEffect(() => {
     if (showGuide && resume)
