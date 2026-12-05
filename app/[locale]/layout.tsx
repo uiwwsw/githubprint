@@ -1,4 +1,3 @@
-import { UsageAnalytics } from "../usage-analytics";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
@@ -34,8 +33,6 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale}>
           {children}
         </NextIntlClientProvider>
-
-        <UsageAnalytics />
       </body>
     </html>
   );

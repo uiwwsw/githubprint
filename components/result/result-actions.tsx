@@ -334,7 +334,6 @@ export function ResultActions({
             size="sm"
             disabled={!canDownload || !!busy}
             onClick={openDialog}
-            data-usage-target="export_open"
             aria-haspopup="dialog"
           >
             {copy.saveShare}
@@ -452,7 +451,6 @@ export function ResultActions({
               size="sm"
               disabled={!!busy}
               onClick={copyLink}
-              data-usage-target="result_copy_link"
             >
               {publicShare.kind === "example"
                 ? copy.copyExampleLink
