@@ -7,7 +7,7 @@
   "category": "개발 도구",
   "symbol": "▤",
   "color": "#d8c5a9",
-  "summary": "GitHub 기록을 문서와 이력서로 뽑아 준다",
+  "summary": "GitHub 기록을 문서로 정리해 PDF, Word, HTML로 건넨다",
   "description": "GitHub로 로그인하면 저장소 기록으로 소개 문서와 이력서를 만드는 웹 서비스. PDF, Word, HTML로 저장한다.",
   "features": [
     "GitHub로 로그인하면 저장소 목록 문서가 나온다",
