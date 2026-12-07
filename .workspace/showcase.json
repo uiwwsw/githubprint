@@ -19,7 +19,8 @@
   "status": "live",
   "page": {
     "problem": "GitHub 기록은 그대로 제출하기엔 흩어져 있다",
-    "applicationCategory": "DeveloperApplication"
+    "applicationCategory": "DeveloperApplication",
+    "motion": "print"
   },
   "links": [
     {
