@@ -545,7 +545,12 @@ function RepositoryCase({
         ) : null}
         {repo.topics.length ? (
           <p className="repository-topics text-xs">
-            {repo.topics.map((topic) => `#${topic}`).join("  ")}
+            {/* A tag such as #ai-routing never splits at its hyphen; lines break between tags. */}
+            {repo.topics.map((topic) => (
+              <span className="repository-topic" key={topic}>
+                #{topic}
+              </span>
+            ))}
           </p>
         ) : null}
         <RepositoryLinks repo={repo} />
