@@ -28,30 +28,22 @@ export function ResumeResultState({
   const dict = getDictionary(locale);
   const copy = getResumeCopy(locale);
   const homeHref = getLocalizedPathname("/", locale);
-  const title =
-    availability.state === "locked_invalid_schema"
-      ? copy.resultState.invalidTitle
-      : copy.resultState.missingTitle;
-  const message =
-    availability.state === "locked_invalid_schema"
-      ? copy.resultState.invalidMessage
-      : copy.resultState.missingMessage;
+  const checking = recovery && availability.state === "locked_missing_repo";
+  const invalid = availability.state === "locked_invalid_schema";
+  const title = checking
+    ? (locale === "ko" ? "이력서 열기" : "Open your resume")
+    : (invalid ? copy.resultState.invalidTitle : copy.resultState.missingTitle);
+  const message = invalid ? copy.resultState.invalidMessage : copy.resultState.missingMessage;
+  const status = checking
+    ? (locale === "ko" ? "원본 확인 중" : "Checking source")
+    : invalid
+      ? (locale === "ko" ? "원본 수정 필요" : "Source needs a fix")
+      : (locale === "ko" ? "이력서 없음" : "No resume yet");
 
   return (
     <DocumentShell
       accent={
-        <MetaRibbon
-          label={dict.result.stateStatusLabel}
-          value={
-            availability.state === "locked_invalid_schema"
-              ? locale === "ko"
-                ? "원본 수정 필요"
-                : "Source needs a fix"
-              : locale === "ko"
-                ? "이력서 없음"
-                : "No resume yet"
-          }
-        />
+        <MetaRibbon label={dict.result.stateStatusLabel} value={status} />
       }
     >
       <div className="space-y-6">
@@ -59,9 +51,11 @@ export function ResumeResultState({
           <h1 className="text-[32px] font-extrabold leading-tight tracking-[-0.035em] text-ink">
             {title}
           </h1>
-          <p className="mt-4 max-w-3xl text-[15px] leading-7 text-ink">
-            {message}
-          </p>
+          {!checking ? (
+            <p className="mt-4 max-w-3xl text-[15px] leading-7 text-ink">
+              {message}
+            </p>
+          ) : null}
         </div>
 
         {recovery && availability.state === "locked_missing_repo" ? (
@@ -78,6 +72,11 @@ export function ResumeResultState({
         )}
 
         <div className="screen-only flex gap-3">
+          {!checking && !invalid ? (
+            <a className="gp-button" href="https://github.com/new?name=resume">
+              {locale === "ko" ? "GitHub에서 저장소 만들기" : "Create repository on GitHub"}
+            </a>
+          ) : null}
           <Link className="gp-button gp-button-quiet" href={homeHref}>
             {dict.result.backHome}
           </Link>

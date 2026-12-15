@@ -24,6 +24,34 @@ const repositoryStyles = ["brief", "profile", "insight"] as const;
 
 type RepoChoice = { name: string; archived: boolean };
 
+const resumeStatus = {
+  checking: ["이력서 저장소 확인 중…", "Looking for your resume repository…"],
+  ready: ["이력서를 여는 중…", "Opening your resume…"],
+  missing_repo: ["resume 저장소가 없습니다", "No resume repository found"],
+  invalid_schema: ["resume.yaml을 확인해 주세요", "Check your resume.yaml"],
+  authentication: ["GitHub에 다시 로그인해 주세요", "Sign in to GitHub again"],
+  permission: ["GitHub에서 이력서 접근을 허용해 주세요", "Allow resume access on GitHub"],
+  forbidden: ["GitHub에서 이 저장소의 접근을 제한하고 있습니다.", "GitHub is restricting access to this repository."],
+  rate_limited: ["GitHub 요청 한도에 도달했습니다. 잠시 후 이력서를 열어 주세요.", "GitHub’s request limit was reached. Open your resume in a moment."],
+  unavailable: ["지금 GitHub에서 이력서를 불러올 수 없습니다. 잠시 후 이력서를 열어 주세요.", "GitHub could not load your resume right now. Open it again in a moment."],
+} satisfies Record<ResumeReadiness["state"] | "checking", [string, string]>;
+
+function saveSelection(storageKey: string, options: DocumentOptions) {
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({ options, savedAt: Date.now() }));
+  } catch {
+    /* Optional draft. */
+  }
+}
+
+function withResumeReturn(loginHref: string) {
+  const url = new URL(loginHref, window.location.origin);
+  const returnUrl = new URL(url.searchParams.get("redirect") ?? "/", url.origin);
+  returnUrl.searchParams.set("resume", "1");
+  url.searchParams.set("redirect", returnUrl.pathname + returnUrl.search + returnUrl.hash);
+  return url.pathname + url.search;
+}
+
 export function SelfGenerator({
   canReadPrivate,
   initialTemplate,
@@ -48,9 +76,6 @@ export function SelfGenerator({
   const templateMeta = getTemplateMeta(locale);
   const ko = locale === "ko";
   const t = (kr: string, en: string) => (ko ? kr : en);
-  const submitLabel = resumeOnly
-    ? t("이력서 다시 불러오기", "Load resume again")
-    : dict.home.submit;
   const [repositoryStyle, setRepositoryStyle] = useState(
     initialTemplate === "resume"
       ? DEFAULT_SELF_GENERATOR_TEMPLATE
@@ -70,7 +95,7 @@ export function SelfGenerator({
     source: string;
     result: ResumeReadiness;
   } | null>(null);
-  const [sourceRetry, setSourceRetry] = useState(0);
+  const [resumeAuthAttempted, setResumeAuthAttempted] = useState(false);
   const resume = options.template === "resume";
   // Visibility is not a user decision: read with whatever access the session already has.
   const autoResumeSource = canReadPrivate ? "authorized" : "public";
@@ -86,6 +111,14 @@ export function SelfGenerator({
   const storageKey = `githubprint:pending-configuration:${username.toLowerCase()}`;
 
   useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.get("resume") === "1") {
+      setResumeAuthAttempted(true);
+      setOptions({
+        ...defaultDocumentOptions("resume"),
+        resumeSource: autoResumeSource,
+      });
+    }
     // Restore only an explicit permission-upgrade round trip; old private toggles are never consent.
     try {
       const saved = sessionStorage.getItem(storageKey);
@@ -100,10 +133,12 @@ export function SelfGenerator({
           )
         ) {
           const savedTemplate = value.options.template as TemplateId;
+          if (savedTemplate === "resume") setResumeAuthAttempted(true);
           const savedPrivate = value.options.analysisScope === "private-details";
           setOptions({
             ...defaultDocumentOptions(savedTemplate),
             ...value.options,
+            resumeSource: autoResumeSource,
             analysisScope: savedPrivate ? "private-details" : "public",
             privateRepos: savedPrivate ? value.options.privateRepos : [],
           });
@@ -113,20 +148,13 @@ export function SelfGenerator({
     } catch {
       /* An unavailable draft leaves the public default in place. */
     }
-  }, [storageKey, resumeOnly]);
+  }, [storageKey, resumeOnly, autoResumeSource]);
 
   useEffect(() => {
     setReadiness(null);
     if (!resume) return;
     // Restored drafts or template resets can carry a stale source; wait for the auto source to apply.
     if (options.resumeSource !== autoResumeSource) return;
-    if (options.resumeSource === "authorized" && !canReadPrivate) {
-      setReadiness({
-        source: options.resumeSource,
-        result: { state: "permission" },
-      });
-      return;
-    }
     const controller = new AbortController();
     fetch("/api/resume-readiness", {
       method: "POST",
@@ -151,7 +179,7 @@ export function SelfGenerator({
           });
       });
     return () => controller.abort();
-  }, [resume, options.resumeSource, autoResumeSource, canReadPrivate, locale, sourceRetry]);
+  }, [resume, options.resumeSource, autoResumeSource, locale]);
 
   useEffect(() => {
     if (showGuide && resume)
@@ -160,21 +188,49 @@ export function SelfGenerator({
         ?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [showGuide, resume]);
 
-  function rememberSelection() {
-    try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify({ options, savedAt: Date.now() }),
-      );
-    } catch {
-      /* optional draft */
-    }
-  }
   const sourceState =
-    readiness?.source === options.resumeSource ? readiness.result.state : null;
+    readiness?.source === autoResumeSource ? readiness.result.state : null;
+  const resumeLoginHref =
+    sourceState === "permission" || canReadPrivate ? privateLoginHref : loginHref;
+
+  function rememberSelection() {
+    saveSelection(storageKey, options);
+  }
+
   useEffect(() => {
-    if (sourceState === "ready") setShowGuide(false);
-  }, [sourceState]);
+    if (!resume || resumeAuthAttempted) return;
+    if (sourceState === "authentication" || sourceState === "permission") {
+      saveSelection(storageKey, options);
+      window.location.assign(withResumeReturn(resumeLoginHref));
+    }
+  }, [resume, sourceState, resumeAuthAttempted, storageKey, options, resumeLoginHref]);
+
+  useEffect(() => {
+    if (!resume || sourceState !== "ready") return;
+    const controller = new AbortController();
+    fetch("/api/document-configuration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ options, locale }),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (response.ok) {
+          router.replace(data.url);
+        } else if (data.error === "authentication" || data.error === "permission") {
+          setReadiness({ source: autoResumeSource, result: { state: data.error } });
+        } else {
+          throw new Error("configuration");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setReadiness({ source: autoResumeSource, result: { state: "unavailable" } });
+      });
+    return () => controller.abort();
+  }, [resume, sourceState, options, locale, router, autoResumeSource]);
 
   useEffect(() => {
     if (!includePrivate || !canReadPrivate) return;
@@ -208,6 +264,8 @@ export function SelfGenerator({
   function selectMode(nextResume: boolean) {
     if (nextResume === resume) return;
     setShowGuide(false);
+    setReadiness(null);
+    setResumeAuthAttempted(false);
     setError("");
     setOptions({
       ...defaultDocumentOptions(nextResume ? "resume" : repositoryStyle),
@@ -314,7 +372,7 @@ export function SelfGenerator({
                   {t("이력서가 있는 저장소", "Your resume repository")}
                 </legend>
                 <p className="source-location">github.com/{username}/resume</p>
-                {sourceState !== "ready" ? (
+                {sourceState === "missing_repo" ? (
                   <p className="source-caption">
                     {t(
                       "이력서를 만들려면 GitHub에 resume 저장소를 만들고 루트에 resume.yaml을 작성해 주세요.",
@@ -383,8 +441,7 @@ export function SelfGenerator({
               </a>
             </div>
           ) : null}
-          {resume &&
-          !(options.resumeSource === "authorized" && !canReadPrivate) ? (
+          {resume ? (
             <div
               className="gp-status"
               data-tone={
@@ -397,52 +454,7 @@ export function SelfGenerator({
               aria-live="polite"
             >
               <p className="font-semibold">
-                {sourceState === "ready"
-                  ? t("이력서 원본 확인 완료", "Resume source verified")
-                  : !sourceState
-                    ? t("이력서 원본 확인 중…", "Checking your resume source…")
-                    : t("원본을 확인해 주세요", "Check your resume source")}
-              </p>
-              <p className="mt-2">
-                {sourceState === "ready"
-                  ? t(
-                      "준비됐습니다. 문서를 열어 내용을 확인해 보세요.",
-                      "Ready. Open your document to review it.",
-                    )
-                  : sourceState === "missing_repo"
-                    ? t(
-                        "읽을 수 있는 resume 저장소를 찾지 못했습니다.",
-                        "We couldn’t find a resume repository we can open.",
-                      )
-                    : sourceState === "invalid_schema"
-                      ? t(
-                          "resume.yaml이 저장소 루트에 있는지와 파일 내용을 확인해 주세요.",
-                          "Check that resume.yaml is at the repository root and that its contents are valid.",
-                        )
-                      : sourceState === "authentication"
-                        ? t(
-                            "GitHub 로그인이 만료되었거나 취소되었습니다. 다시 로그인한 뒤 원본을 확인하세요.",
-                            "GitHub sign-in expired or was revoked. Sign in again, then check the source.",
-                          )
-                        : sourceState === "permission"
-                          ? t(
-                              "GitHub가 원본 읽기를 허용하지 않았습니다. 저장소의 앱 접근 권한을 확인한 뒤 다시 연결하세요.",
-                              "GitHub denied source access. Check the repository’s app permissions, then reconnect.",
-                            )
-                          : sourceState === "rate_limited"
-                            ? t(
-                                "GitHub 요청 한도에 도달했습니다. 잠시 후 다시 확인해 주세요.",
-                                "GitHub’s request limit was reached. Try again in a moment.",
-                              )
-                            : sourceState === "unavailable"
-                              ? t(
-                                  "GitHub 응답을 받지 못했습니다. 잠시 후 원본을 다시 확인하세요.",
-                                  "GitHub did not respond. Check the source again shortly.",
-                                )
-                              : t(
-                                  "선택한 접근 범위에서 resume.yaml을 읽을 수 있는지 확인합니다.",
-                                  "Checking resume.yaml using the source access you selected.",
-                                )}
+                {t(...resumeStatus[sourceState ?? "checking"])}
               </p>
               {sourceState === "invalid_schema" && readiness?.result.detail ? (
                 <p className="mt-2 break-words text-xs">
@@ -450,32 +462,20 @@ export function SelfGenerator({
                 </p>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
-                {sourceState ? (
-                  <button
-                    type="button"
-                    className="underline underline-offset-4"
-                    onClick={() => setSourceRetry((value) => value + 1)}
-                  >
-                    {t("원본 다시 확인", "Check source again")}
-                  </button>
-                ) : null}
-                {sourceState === "authentication" ||
-                sourceState === "permission" ? (
+                {resumeAuthAttempted &&
+                (sourceState === "authentication" || sourceState === "permission") ? (
                   <a
-                    href={needsPermission ? privateLoginHref : loginHref}
-                    onClick={rememberSelection}
+                    href={resumeLoginHref}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      rememberSelection();
+                      window.location.assign(withResumeReturn(resumeLoginHref));
+                    }}
                     className="underline underline-offset-4"
                   >
-                    {t("GitHub 연결 다시 하기", "Reconnect GitHub")}
-                  </a>
-                ) : null}
-                {sourceState === "missing_repo" && !canReadPrivate ? (
-                  <a
-                    href={privateLoginHref}
-                    onClick={rememberSelection}
-                    className="underline underline-offset-4"
-                  >
-                    {t("비공개 저장소 접근 연결", "Connect private access")}
+                    {sourceState === "permission"
+                      ? t("GitHub에서 권한 연결", "Connect access on GitHub")
+                      : t("GitHub에 로그인", "Sign in to GitHub")}
                   </a>
                 ) : null}
                 {sourceState === "missing_repo" ? (
@@ -497,12 +497,16 @@ export function SelfGenerator({
                 sourceState === "invalid_schema" ? (
                   <>
                     <a
-                      href={`https://github.com/${username}/resume`}
+                      href={sourceState === "missing_repo"
+                        ? "https://github.com/new?name=resume"
+                        : `https://github.com/${username}/resume`}
                       target="_blank"
                       rel="noreferrer"
                       className="underline underline-offset-4"
                     >
-                      {t("GitHub에서 원본 확인", "Open source on GitHub")}
+                      {sourceState === "missing_repo"
+                        ? t("GitHub에서 저장소 만들기", "Create repository on GitHub")
+                        : t("GitHub에서 파일 수정", "Edit the file on GitHub")}
                     </a>
                     <button
                       type="button"
@@ -654,23 +658,24 @@ export function SelfGenerator({
               </div>
             </fieldset>
           ) : null}
-          <Button
-            size="lg"
-            className="w-full"
-            disabled={
-              pending ||
-              (resume && sourceState !== "ready") ||
-              (needsPermission && !canReadPrivate) ||
-              (includePrivate &&
-                (!options.privateRepos.length ||
-                  repositories === null ||
-                  repoError))
-            }
-            onClick={generate}
-            type="button"
-          >
-            {pending ? dict.home.submitting : submitLabel}
-          </Button>
+          {!resume ? (
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={
+                pending ||
+                (needsPermission && !canReadPrivate) ||
+                (includePrivate &&
+                  (!options.privateRepos.length ||
+                    repositories === null ||
+                    repoError))
+              }
+              onClick={generate}
+              type="button"
+            >
+              {pending ? dict.home.submitting : dict.home.submit}
+            </Button>
+          ) : null}
           {error ? (
             <p role="alert" className="mt-3 text-sm leading-6 text-proof">
               {error}

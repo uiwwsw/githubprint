@@ -12,6 +12,7 @@ export type ResumeReadiness = {
     | "invalid_schema"
     | "authentication"
     | "permission"
+    | "forbidden"
     | "rate_limited"
     | "unavailable";
   detail?: string;
@@ -24,10 +25,11 @@ export async function checkResumeReadiness(
   source: "public" | "authorized",
   locale: Locale,
 ): Promise<ResumeReadiness> {
-  if (source === "authorized" && !hasPrivateRepoPermission(session.scopes))
+  const canReadPrivate = hasPrivateRepoPermission(session.scopes);
+  if (source === "authorized" && !canReadPrivate)
     return { state: "permission" };
-  try {
-    const availability = await getResumeTemplateAvailability({
+  const load = () =>
+    getResumeTemplateAvailability({
       authContext: {
         accessToken: session.accessToken,
         scopes: session.scopes,
@@ -36,13 +38,23 @@ export async function checkResumeReadiness(
       username: session.user.login,
       locale,
       forceFresh: true,
+      includeCatalog: false,
       allowPrivateSource: source === "authorized",
       allowPrivateProjects: false,
+    });
+  try {
+    const availability = await load().catch((error: unknown) => {
+      if (
+        error instanceof GitHubFetchError &&
+        error.code === "api_error" &&
+        (error.status === undefined || error.status >= 500)
+      ) return load();
+      throw error;
     });
     if (availability.state === "ready")
       return { state: "ready", repoVisibility: availability.repoVisibility };
     if (availability.state === "locked_missing_repo")
-      return { state: "missing_repo" };
+      return { state: canReadPrivate ? "missing_repo" : "permission" };
     return {
       state: "invalid_schema",
       detail: availability.detail.slice(0, 1000),
@@ -52,7 +64,7 @@ export async function checkResumeReadiness(
     if (error instanceof GitHubFetchError) {
       if (error.code === "rate_limited") return { state: "rate_limited" };
       if (error.status === 401) return { state: "authentication" };
-      if (error.status === 403) return { state: "permission" };
+      if (error.status === 403) return { state: "forbidden" };
     }
     return { state: "unavailable" };
   }

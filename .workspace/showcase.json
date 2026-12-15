@@ -13,7 +13,7 @@
     "GitHub로 로그인하면 저장소 목록 문서가 나온다",
     "저장소마다 README 소개, 화면 그림, 월별 커밋",
     "디자인은 Brief, Profile, Insight 세 가지",
-    "resume.yaml을 쓰면 이력서도 만든다",
+    "resume 저장소에 작성한 resume.yaml을 이력서로 바로 연다",
     "PDF, Word, HTML로 저장"
   ],
   "status": "live",

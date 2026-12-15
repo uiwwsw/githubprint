@@ -33,10 +33,7 @@ test("missing resume offers inline recovery without opting into private access",
             }),
           ),
         );
-        assert.match(
-          html,
-          locale === "ko" ? /이력서 다시 불러오기/ : /Load resume again/,
-        );
+        assert.doesNotMatch(html, /이력서 다시 불러오기|Load resume again|Check source again/);
         assert.doesNotMatch(
           html,
           /aria-label="(?:문서 템플릿|Document template)"/,
@@ -47,8 +44,7 @@ test("missing resume offers inline recovery without opting into private access",
           html.includes('href="/api/auth/github/login?access=private"'),
           resumeSource === "authorized" && !canReadPrivate,
         );
-        // Generation stays disabled until the selected source has been checked in the browser.
-        assert.equal(/<button[^>]*disabled=""[^>]*>/.test(html), true);
+        assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>/);
       }
     }
   }
@@ -644,6 +640,32 @@ test("resume readiness verifies only the selected source, without disclosing aut
   assert.equal(fixture.calls.length, 0);
 });
 
+test("a missing public resume without repo scope requests consent; an authorized 404 confirms absence", async () => {
+  globalThis.fetch = async (input, init) =>
+    new URL(input).pathname === "/repos/privacy-fixture/resume"
+      ? Response.json({}, { status: 404 })
+      : fixture.mockFetch(input, init);
+  assert.equal(
+    (await checkResumeReadiness({ ...session, scopes: ["read:user"] }, "public", "ko")).state,
+    "permission",
+  );
+  assert.equal((await checkResumeReadiness(session, "authorized", "ko")).state, "missing_repo");
+});
+
+test("readiness recovers from a transient GitHub error without listing repositories", async () => {
+  let lookups = 0;
+  globalThis.fetch = async (input, init) =>
+    new URL(input).pathname === "/repos/privacy-fixture/resume" && ++lookups === 1
+      ? Response.json({}, { status: 503 })
+      : fixture.mockFetch(input, init);
+  assert.deepEqual(await checkResumeReadiness(session, "authorized", "en"), {
+    state: "ready",
+    repoVisibility: "private",
+  });
+  assert.equal(lookups, 2);
+  assert.ok(!fixture.calls.some((call) => call.path === "/users/privacy-fixture/repos"));
+});
+
 test("resume.yaml remains discoverable after the first 24 root entries", async () => {
   globalThis.fetch = async (input, init) => {
     if (new URL(input).pathname === "/repos/privacy-fixture/resume/contents")
@@ -669,7 +691,7 @@ for (const suffix of [
 ]) {
   for (const [status, state] of [
     [401, "authentication"],
-    [403, "permission"],
+    [403, "forbidden"],
     [429, "rate_limited"],
     [503, "unavailable"],
   ]) {
