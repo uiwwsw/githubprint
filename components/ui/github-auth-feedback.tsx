@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/schemas";
 const messages = {
   connected: [
-    "GitHub 연결이 완료되었습니다. 아래에서 원본 확인 결과를 확인하고 문서를 생성하세요.",
-    "GitHub connection completed. Review the source check below, then generate your document.",
+    "GitHub 연결이 완료되었습니다.",
+    "GitHub connection completed.",
   ],
   cancelled: [
     "GitHub 권한 연결을 취소했습니다. 기존 로그인과 선택한 설정은 유지됩니다.",

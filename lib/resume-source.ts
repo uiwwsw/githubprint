@@ -144,6 +144,7 @@ export async function getLocalResumeRepoBinaryAsset(filePath: string) {
 export async function getResumeTemplateAvailability(options: {
   authContext: GitHubSourceAuthContext;
   forceFresh?: boolean;
+  includeCatalog?: boolean;
   locale: Locale;
   username: string;
   allowPrivateSource?: boolean;
@@ -155,6 +156,7 @@ export async function getResumeTemplateAvailability(options: {
     authContext: options.authContext,
     allowPrivate: options.allowPrivateSource,
     forceFresh: options.forceFresh,
+    includeCatalog: options.includeCatalog,
   });
 
   if (!lookup) {

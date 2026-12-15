@@ -610,7 +610,7 @@ async function githubRequest(
   if (response.status === 403 || response.status === 429) {
     const remaining = response.headers.get("x-ratelimit-remaining");
     const resetUnix = response.headers.get("x-ratelimit-reset");
-    if (remaining === "0" || response.status === 429) {
+    if (remaining === "0" || response.status === 429 || response.headers.has("retry-after")) {
       const resetAt = resetUnix
         ? new Date(Number(resetUnix) * 1000).toISOString()
         : undefined;
@@ -1588,6 +1588,7 @@ export async function getResumeRepoLookup(
     authContext?: GitHubSourceAuthContext;
     forceFresh?: boolean;
     allowPrivate?: boolean;
+    includeCatalog?: boolean;
   },
 ): Promise<GitHubResumeRepoLookup | null> {
   const authContext = options?.authContext;
@@ -1601,31 +1602,33 @@ export async function getResumeRepoLookup(
   };
   if (options?.allowPrivate && !canUsePrivateRepoScope(username, authContext))
     throw new DocumentConfigurationError();
-  // This endpoint lists public repositories even when the token also has private access.
-  const publicRepos = (
-    await githubJsonPaginated<GitHubRepoResponse>(
+  const listPublicRepos = async () =>
+    (await githubJsonPaginated<GitHubRepoResponse>(
       getPublicRepoListPath(username),
       requestOptions,
-    )
-  ).filter((repo) => !repo.private);
-  let resumeRepo = publicRepos.find(
-    (repo) => repo.name.toLowerCase() === "resume",
-  );
-  if (!resumeRepo && options?.allowPrivate) {
+    )).filter((repo) => !repo.private);
+
+  let resumeRepo: GitHubRepoResponse | undefined;
+  let publicRepos: GitHubRepoResponse[] | undefined;
+  if (options?.allowPrivate || (authAccessToken && !hasPrivateRepoPermission(authContext?.scopes ?? []))) {
     try {
-      resumeRepo = await githubJson<GitHubRepoResponse>(
-        `/repos/${username}/resume`,
-        { ...requestOptions, disableCache: true },
+      const candidate = await githubJson<GitHubRepoResponse>(
+        `/repos/${encodeURIComponent(username)}/resume`,
+        requestOptions,
       );
       if (
-        resumeRepo.html_url.toLowerCase() !==
-        `https://github.com/${username}/resume`.toLowerCase()
-      )
-        throw new DocumentConfigurationError();
+        candidate.html_url.toLowerCase() ===
+          `https://github.com/${username}/resume`.toLowerCase() &&
+        (options?.allowPrivate || !candidate.private)
+      ) resumeRepo = candidate;
     } catch (error) {
       if (!(error instanceof GitHubFetchError && error.code === "not_found"))
         throw error;
     }
+  } else {
+    // A public-only lookup must not ask a private-capable token for private metadata.
+    publicRepos = await listPublicRepos();
+    resumeRepo = publicRepos.find((repo) => repo.name.toLowerCase() === "resume");
   }
   if (!resumeRepo) return null;
   const entry = mapRepoCatalogEntry(resumeRepo);
@@ -1639,7 +1642,9 @@ export async function getResumeRepoLookup(
   );
   return {
     repo: { ...entry, rootFiles },
-    repoCatalog: publicRepos.map(mapRepoCatalogEntry),
+    repoCatalog: options?.includeCatalog === false
+      ? []
+      : (publicRepos ?? await listPublicRepos()).map(mapRepoCatalogEntry),
   };
 }
 

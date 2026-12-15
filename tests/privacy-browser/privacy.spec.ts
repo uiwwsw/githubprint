@@ -163,6 +163,9 @@ for (const locale of ["ko", "en"] as const) {
         name: getDictionary(locale).home.submit,
       }),
     ).toBeDisabled();
+    await page.route("**/api/resume-readiness", (route) =>
+      route.fulfill({ json: { state: "forbidden" } }),
+    );
     await generator.getByRole("button", { name: /^(이력서 전용|Resume only)/ }).click();
     await expect(generator.locator('input[name="analysis-scope"]')).toHaveCount(0);
     await expect(generator.getByRole("button", { name: /^Profile/ })).toHaveCount(0);
@@ -170,7 +173,7 @@ for (const locale of ["ko", "en"] as const) {
       generator.getByRole("button", {
         name: getDictionary(locale).home.submit,
       }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect
       .poll(() =>
@@ -217,12 +220,14 @@ for (const locale of ["ko", "en"] as const) {
         if (variant.endsWith("details"))
           await expect(generator.getByRole("checkbox", { name: "private-atlas", exact: true })).toBeChecked();
       }
-      await generator.screenshot({
-        path: path.join(output, `generator-${locale}-${variant}.png`),
-      });
-      await generator
-        .getByRole("button", { name: getDictionary(locale).home.submit })
-        .click();
+      if (!resume) {
+        await generator.screenshot({
+          path: path.join(output, `generator-${locale}-${variant}.png`),
+        });
+        await generator
+          .getByRole("button", { name: getDictionary(locale).home.submit })
+          .click();
+      }
       const document = page.locator("[data-document]");
       await expect(document).toHaveAttribute("data-template", template);
       if (!resume) {
@@ -269,72 +274,37 @@ for (const locale of ["ko", "en"] as const) {
 }
 
 for (const locale of ["ko", "en"] as const) {
-  test(`${locale}: resume readiness detects a private source without asking and restores OAuth selections`, async ({
+  test(`${locale}: private resume requests consent once and opens after approval`, async ({
     page,
     context,
   }) => {
-    await signIn(context);
-    const home = locale === "en" ? "/en/" : "/";
-    await page.goto(home);
-    const generator = page.locator("#generator");
-    await generator.getByRole("button", { name: /^(이력서 전용|Resume only)/ }).click();
-    await page.evaluate(() =>
-      sessionStorage.setItem(
-        "githubprint:pending-configuration:privacy-fixture",
-        JSON.stringify({
-          savedAt: Date.now(),
-          options: {
-            template: "resume",
-            analysisScope: "public",
-            privateRepos: [],
-            resumeSource: "authorized",
-            resumeProjects: "public",
-          },
-        }),
-      ),
-    );
-    await page.goto(`${home}?github_auth=connected#generator`);
-    await expect(
-      generator.getByText(
-        locale === "ko" ? "이력서 원본 확인 완료" : "Resume source verified",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(
-      generator.getByRole("link", { name: /다시 연결|Reconnect/ }),
-    ).toHaveCount(0);
-    await expect(
-      generator.getByRole("button", { name: /resume.yaml 준비|How to prepare resume.yaml/ }),
-    ).toHaveCount(0);
-    await expect(
-      generator.getByRole("button", {
-        name: getDictionary(locale).home.submit,
-      }),
-    ).toBeEnabled();
-    expect(page.url()).not.toContain("github_auth");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await generator.screenshot({
-      path: path.join(output, `resume-ready-${locale}.png`),
+    await signIn(context, ["read:user"]);
+    let consentRequests = 0;
+    await page.route("**/api/auth/github/login?**", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get("access")).toBe("private");
+      consentRequests += 1;
+      await signIn(context);
+      const returnUrl = new URL(params.get("redirect")!, "http://localhost:3111");
+      returnUrl.searchParams.set("github_auth", "connected");
+      await route.fulfill({ status: 302, headers: { location: returnUrl.href } });
     });
-    await generator
-      .getByRole("button", { name: getDictionary(locale).home.submit })
+    await page.goto(locale === "en" ? "/en/" : "/");
+    await page.locator("#generator")
+      .getByRole("button", { name: /^(이력서 전용|Resume only)/ })
       .click();
-    await expect(page.locator("[data-document]")).toContainText(
-      "AUTHORED_SENTINEL",
-    );
+    await expect(page.locator("[data-document]")).toContainText("AUTHORED_SENTINEL");
+    expect(consentRequests).toBe(1);
   });
 
-  test(`${locale}: invalid YAML has a preparation action and retry, not a permission loop`, async ({
+  test(`${locale}: invalid YAML offers preparation with no retry button or consent loop`, async ({
     page,
     context,
   }) => {
     await signIn(context);
-    let repaired = false;
     await page.route("**/api/resume-readiness", (route) =>
       route.fulfill({
-        json: repaired
-          ? { state: "ready", repoVisibility: "public" }
-          : {
+        json: {
               state: "invalid_schema",
               detail: "resume.yaml: basics.name is required",
             },
@@ -351,23 +321,10 @@ for (const locale of ["ko", "en"] as const) {
     ).toHaveCount(0);
     await generator.getByRole("button", { name: /resume.yaml 준비|How to prepare resume.yaml/ }).click();
     await expect(page.locator("#resume-setup-guide")).toBeInViewport();
-    repaired = true;
-    await generator
-      .getByRole("button", {
-        name: locale === "ko" ? "원본 다시 확인" : "Check source again",
-      })
-      .click();
     await expect(
-      generator.getByText(
-        locale === "ko" ? "이력서 원본 확인 완료" : "Resume source verified",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(
-      generator.getByRole("button", {
-        name: getDictionary(locale).home.submit,
-      }),
-    ).toBeEnabled();
+      generator.getByRole("button", { name: /원본 다시 확인|Check source again/ }),
+    ).toHaveCount(0);
+    await expect(generator.getByRole("button", { name: getDictionary(locale).home.submit })).toHaveCount(0);
   });
 }
 
@@ -379,22 +336,21 @@ test("revoked sign-in offers an appropriate reconnect action, and cancellation i
   await page.route("**/api/resume-readiness", (route) =>
     route.fulfill({ status: 401, json: { state: "authentication" } }),
   );
-  await page.goto("/?github_auth=cancelled");
+  await page.goto("/?resume=1&github_auth=cancelled");
   await expect(
     page.getByRole("alert").filter({ hasText: "권한 연결을 취소" }),
   ).toBeVisible();
   const generator = page.locator("#generator");
-  await generator.getByRole("button", { name: /^(이력서 전용|Resume only)/ }).click();
   await expect(
-    generator.getByRole("link", { name: "GitHub 연결 다시 하기" }),
+    generator.getByRole("link", { name: "GitHub에 로그인" }),
   ).toHaveAttribute("href", /access=public/);
   await expect(
     generator.getByRole("button", { name: "문서 생성" }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });
 
 for (const locale of ["ko", "en"] as const) {
-  test(`${locale}: an existing result recovers a private resume inline after explicit source selection`, async ({
+  test(`${locale}: an existing public result opens the private resume when access is already connected`, async ({
     page,
     context,
   }) => {
@@ -417,19 +373,6 @@ for (const locale of ["ko", "en"] as const) {
     );
     expect(configuration.ok()).toBe(true);
     await page.goto((await configuration.json()).url);
-    const generator = page.locator("#generator");
-    const generate = generator.getByRole("button", {
-      name: locale === "ko" ? "이력서 다시 불러오기" : "Load resume again",
-    });
-    await expect(generate).toBeDisabled();
-    await expect(
-      generator.getByText(
-        locale === "ko" ? "이력서 원본 확인 완료" : "Resume source verified",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(generate).toBeEnabled();
-    await generate.click();
     await expect(page.locator("[data-document]")).toContainText(
       "AUTHORED_SENTINEL",
     );
@@ -450,7 +393,8 @@ for (const locale of ["ko", "en"] as const) {
     const generator = page.locator("#generator");
     await generator.getByRole("button", { name: /^(이력서 전용|Resume only)/ }).click();
     await expect(generator.locator(".resume-source-picker")).toContainText("resume.yaml");
-    await expect(generator.getByRole("button", { name: getDictionary(locale).home.submit })).toBeDisabled();
+    await expect(generator.getByRole("link", { name: /GitHub에서 저장소 만들기|Create repository on GitHub/ })).toHaveAttribute("href", "https://github.com/new?name=resume");
+    await expect(generator.getByRole("button", { name: getDictionary(locale).home.submit })).toHaveCount(0);
     await expect(generator.getByRole("button", { name: /resume.yaml 준비|How to prepare resume.yaml/ })).toBeVisible();
     await generator.screenshot({
       path: path.join(output, `resume-setup-${locale}.png`),

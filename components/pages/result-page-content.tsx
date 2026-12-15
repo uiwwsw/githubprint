@@ -263,7 +263,7 @@ export async function ResultPageContent({
               <ResumeResultState
                 availability={availability}
                 locale={locale}
-                recovery={{
+                recovery={configuration.resumeSource === "public" ? {
                   username: session.user.login,
                   canReadPrivate: hasPrivateRepoPermission(session.scopes),
                   loginHref: buildGitHubLoginPath(`${homeHref}#generator`),
@@ -272,7 +272,7 @@ export async function ResultPageContent({
                     "private",
                   ),
                   initialOptions: configuration,
-                }}
+                } : undefined}
               />
             )}
           </div>
